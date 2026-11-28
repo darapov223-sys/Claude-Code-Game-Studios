@@ -288,7 +288,7 @@ function Kit.Init()
 		local s = math.min(vp.X / 1280, vp.Y / 760)
 		if Kit.Device == "Phone" then
 			-- на телефоне интерфейс компактный: игре нужен экран, а пальцам — джойстик и прыжок
-			s = math.clamp(vp.Y / 760, 0.42, 0.7)
+			s = math.clamp(vp.Y / 620, 0.5, 0.75) -- кнопки не меньше ~44pt под палец
 		elseif Kit.Device == "Tablet" then
 			s = math.clamp(s, 0.6, 1)
 		elseif Kit.Device == "Console" then

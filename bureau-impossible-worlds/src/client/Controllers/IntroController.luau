@@ -89,6 +89,11 @@ local function playCinematic(markDone: boolean)
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
 	local skipButton = Kit.Button(Kit.Root, "Пропустить ⏭", T.PanelLight, skip, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -20), Size = UDim2.fromOffset(200, 50), TextColor3 = T.Text, ZIndex = 40 })
+	-- На сенсорном экране справа внизу кнопка прыжка: переносим "Пропустить" наверх
+	if Kit.Input() == "Touch" then
+		skipButton.AnchorPoint = Vector2.new(1, 0)
+		skipButton.Position = UDim2.new(1, -12, 0, 64)
+	end
 
 	local glow, kreemi, follow
 	if fridge then
