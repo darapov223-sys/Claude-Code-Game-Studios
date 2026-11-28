@@ -772,7 +772,8 @@ function LobbyBuilder.Build(parent: Instance)
 		end
 	end
 	Build.Label(counter, "🛍️ МАГАЗИН", Color3.fromRGB(255, 210, 120), 8, 9)
-	makeNpc(shop, "Люми", "Хранительница склада", sBase * CFrame.new(0, 3, 3) * CFrame.Angles(0, math.rad(180), 0), Color3.fromRGB(190, 140, 110), Color3.fromRGB(255, 160, 200), Color3.fromRGB(70, 60, 100))
+	Build.Pillar(shop, (sBase * CFrame.new(0, 0, 3)).Position, 2.2, 3.6, C.Brass, Enum.Material.Metal) -- ступенька, чтобы Люми было видно из-за прилавка
+	makeNpc(shop, "Люми", "Хранительница склада", sBase * CFrame.new(0, 5.2, 3), Color3.fromRGB(190, 140, 110), Color3.fromRGB(255, 160, 200), Color3.fromRGB(70, 60, 100))
 	result.Prompts.Shop = prompt(counter, "Открыть", "Магазин", { OpenUI = "Shop" }, 0, 12)
 	local sell = Build.Part(shop, { Size = Vector3.new(4, 3, 4), CFrame = sBase * CFrame.new(-12, 1.5, -1), Color = C.Dark, Material = Enum.Material.DiamondPlate })
 	-- Красивый сундук вместо тёмного ящика
@@ -935,7 +936,7 @@ function LobbyBuilder.Build(parent: Instance)
 	Build.Light(memOrb, Color3.fromRGB(200, 230, 255), 12, 1.4)
 	Build.Label(memCore, "🎵 КРИСТАЛЬНАЯ ПАМЯТЬ", Color3.fromRGB(150, 220, 255), 6, 10)
 	result.MemoryOrb = memOrb
-	result.Prompts.Memory = prompt(memCore, "Играть", "Повтори мелодию кристаллов", { Action = "Memory" }, 0, 12)
+	result.Prompts.Memory = prompt(memCore, "Играть", "Повтори мелодию кристаллов", { Action = "Memory" }, 0, 18)
 
 	-- Информационные панели у спавна
 	infoPanel(lobby, CFrame.new(o + Vector3.new(14, 0, 62)) * CFrame.Angles(0, math.rad(200), 0), "КАК ИГРАТЬ", {
