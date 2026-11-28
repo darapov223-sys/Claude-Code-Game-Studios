@@ -292,7 +292,7 @@ function Kit.Init()
 		elseif Kit.Device == "Tablet" then
 			s = math.clamp(s, 0.6, 1)
 		elseif Kit.Device == "Console" then
-			s = math.clamp(s, 0.9, 1.5) -- телевизор далеко: крупнее
+			s = math.clamp(s, 0.9, 1.15) -- телевизор далеко: чуть крупнее, но не на весь экран
 		else
 			s = math.clamp(s, 0.6, 1.25)
 		end

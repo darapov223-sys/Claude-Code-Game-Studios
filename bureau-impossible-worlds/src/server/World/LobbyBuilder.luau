@@ -388,8 +388,54 @@ local function portalArch(parent, pos: Vector3, title: string, color: Color3)
 end
 
 -- Главное здание Бюро с башней и вращающимся "аномальным компасом"
+-- Вывеска "Бюро" на табличке (общая для готовой модели и запасного здания)
+local function bureauSign(model, cf: CFrame)
+	local sign = Build.Part(model, { Size = Vector3.new(44, 5, 0.6), CFrame = cf, Color = Color3.fromRGB(40, 40, 90), Material = Enum.Material.SmoothPlastic })
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.LightInfluence = 0
+	gui.Brightness = 2
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.BuilderSansExtraBold
+	text.TextScaled = true
+	text.TextColor3 = Color3.fromRGB(140, 235, 255)
+	text.TextStrokeTransparency = 0.3
+	text.Text = "✦ БЮРО НЕВОЗМОЖНЫХ НАХОДОК ✦"
+	text.Parent = gui
+	gui.Parent = sign
+	return sign
+end
+
+-- Аномальный компас: кольца, вращающиеся над зданием
+local function anomalyCompass(model, at: Vector3)
+	local compass = Build.Model(model, "AnomalyCompass")
+	for i, size in { 26, 20, 14 } do
+		local ring = Build.Part(compass, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, size, size), CFrame = CFrame.new(at) * CFrame.Angles(math.rad(i * 35), math.rad(i * 50), math.rad(90)), Color = ({ Color3.fromRGB(110, 230, 255), Color3.fromRGB(200, 130, 255), Color3.fromRGB(255, 210, 110) })[i], Material = Enum.Material.Neon, Transparency = 0.35, CanCollide = false })
+		ring.CastShadow = false
+	end
+	local core = Build.Ball(compass, at, 4, Color3.fromRGB(255, 255, 255), Enum.Material.Neon, { CanCollide = false })
+	Build.Light(core, Color3.fromRGB(200, 240, 255), 60, 3)
+	Build.Particles(core, "Sparkle", Color3.fromRGB(200, 240, 255), 20)
+	Build.Float(compass, 1.5, 0.35)
+end
+
 local function bureauBuilding(parent, pos: Vector3)
 	local model = Build.Model(parent, "BureauBuilding")
+	-- Готовая 3D-модель здания (если есть в Assets.Props/Building); фасад смотрит на площадь (+Z)
+	local prop = Build.Prop(model, "Building", pos, 58, 1, math.pi)
+	if prop then
+		local _, size = prop:GetBoundingBox()
+		local front = pos.Z + math.max(size.X, size.Z) / 2
+		local signCf = CFrame.new(pos.X, pos.Y + 7, front + 6)
+		bureauSign(model, signCf)
+		for _, x in { -20, 20 } do
+			Build.Pillar(model, Vector3.new(pos.X + x, pos.Y, front + 6), 9.5, 1, Color3.fromRGB(255, 205, 110), Enum.Material.Metal)
+		end
+		anomalyCompass(model, pos + Vector3.new(0, 76, 0))
+		return model
+	end
 	local cf = CFrame.new(pos)
 	local wall = Color3.fromRGB(236, 226, 250)
 	local roof = Color3.fromRGB(95, 90, 200)
@@ -409,37 +455,13 @@ local function bureauBuilding(parent, pos: Vector3)
 	local door = Build.Part(model, { Size = Vector3.new(12, 16, 0.4), CFrame = cf * CFrame.new(0, 8, 12.2), Color = Color3.fromRGB(90, 220, 255), Material = Enum.Material.Neon, Transparency = 0.2 })
 	Build.Light(door, Color3.fromRGB(90, 220, 255), 30, 2)
 	Build.Part(model, { Size = Vector3.new(15, 2, 1.4), CFrame = cf * CFrame.new(0, 16.6, 12.4), Color = trim, Material = Enum.Material.Metal })
-	-- Вывеска
-	local sign = Build.Part(model, { Size = Vector3.new(44, 5, 0.6), CFrame = cf * CFrame.new(0, 23, 12.5), Color = Color3.fromRGB(40, 40, 90), Material = Enum.Material.SmoothPlastic })
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.LightInfluence = 0
-	gui.Brightness = 2
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.Font = Enum.Font.BuilderSansExtraBold
-	text.TextScaled = true
-	text.TextColor3 = Color3.fromRGB(140, 235, 255)
-	text.TextStrokeTransparency = 0.3
-	text.Text = "✦ БЮРО НЕВОЗМОЖНЫХ НАХОДОК ✦"
-	text.Parent = gui
-	gui.Parent = sign
+	bureauSign(model, cf * CFrame.new(0, 23, 12.5))
 	-- Башня с куполом
 	Build.Pillar(model, pos + Vector3.new(0, 0, -4), 58, 18, wall, Enum.Material.SmoothPlastic)
 	Build.Pillar(model, pos + Vector3.new(0, 58, -4), 2, 20, trim, Enum.Material.Metal)
 	local dome = Build.Ball(model, pos + Vector3.new(0, 62, -4), 16, Color3.fromRGB(120, 220, 255), Enum.Material.Glass, { Transparency = 0.25 })
 	Build.Light(dome, Color3.fromRGB(120, 220, 255), 40, 2)
-	-- Аномальный компас: кольца, вращающиеся над башней
-	local compass = Build.Model(model, "AnomalyCompass")
-	for i, size in { 26, 20, 14 } do
-		local ring = Build.Part(compass, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, size, size), CFrame = CFrame.new(pos + Vector3.new(0, 80, -4)) * CFrame.Angles(math.rad(i * 35), math.rad(i * 50), math.rad(90)), Color = ({ Color3.fromRGB(110, 230, 255), Color3.fromRGB(200, 130, 255), Color3.fromRGB(255, 210, 110) })[i], Material = Enum.Material.Neon, Transparency = 0.35, CanCollide = false })
-		ring.CastShadow = false
-	end
-	local core = Build.Ball(compass, pos + Vector3.new(0, 80, -4), 4, Color3.fromRGB(255, 255, 255), Enum.Material.Neon, { CanCollide = false })
-	Build.Light(core, Color3.fromRGB(200, 240, 255), 60, 3)
-	Build.Particles(core, "Sparkle", Color3.fromRGB(200, 240, 255), 20)
-	Build.Float(compass, 1.5, 0.35)
+	anomalyCompass(model, pos + Vector3.new(0, 80, -4))
 	-- Флажки на крыше
 	for _, x in { -40, 40 } do
 		Build.Part(model, { Size = Vector3.new(0.4, 10, 0.4), CFrame = cf * CFrame.new(x, 32, 0), Color = trim, Material = Enum.Material.Metal })
@@ -449,6 +471,13 @@ local function bureauBuilding(parent, pos: Vector3)
 end
 
 local function lampPost(parent, pos: Vector3)
+	local prop = Build.Prop(parent, "Lamp", pos, 11, math.floor(pos.X + pos.Z) % 7 + 1, 0)
+	if prop then
+		-- у готового фонаря добавляем свой тёплый свет сверху
+		local glow = Build.Part(parent, { Size = Vector3.one * 0.5, CFrame = CFrame.new(pos + Vector3.new(0, 10, 0)), Transparency = 1, CanCollide = false })
+		Build.Light(glow, Color3.fromRGB(255, 210, 150), 26, 1.4)
+		return
+	end
 	Build.Pillar(parent, pos, 9, 0.7, Color3.fromRGB(60, 55, 90), Enum.Material.Metal)
 	Build.Pillar(parent, pos + Vector3.new(0, 9, 0), 0.6, 2, Color3.fromRGB(255, 205, 110), Enum.Material.Metal)
 	local bulb = Build.Ball(parent, pos + Vector3.new(0, 10.4, 0), 1.8, Color3.fromRGB(255, 225, 160), Enum.Material.Neon, { CanCollide = false })

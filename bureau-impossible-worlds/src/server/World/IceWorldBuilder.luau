@@ -71,6 +71,12 @@ local function rng(seed)
 end
 
 local function iceSpike(parent, pos: Vector3, height: number, tilt: number, color: Color3?)
+	-- готовые ледяные кристаллы из Assets.Props/IceCrystal, если они есть
+	local seed = math.floor(math.abs(pos.X * 7 + pos.Z * 13))
+	local prop = Build.Prop(parent, "IceCrystal", pos - Vector3.new(0, 0.5, 0), height, seed + 1, seed * 0.61)
+	if prop then
+		return prop
+	end
 	local spike = Build.Wedge(parent, {
 		Size = Vector3.new(height * 0.25, height, height * 0.35),
 		CFrame = CFrame.new(pos + Vector3.new(0, height / 2 - 0.5, 0)) * CFrame.Angles(tilt, tilt * 3, tilt * 0.5),
