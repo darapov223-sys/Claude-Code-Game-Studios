@@ -106,6 +106,25 @@ local function crystalCluster(parent, pos: Vector3, scale: number, color: Color3
 	return model, main
 end
 
+-- Украшение-кристаллы: готовая 3D-модель, если есть, иначе процедурные
+local function decoCrystal(parent, pos: Vector3, scale: number, color: Color3, withLight: boolean)
+	local seed = math.floor(math.abs(pos.X * 3 + pos.Z * 5))
+	local prop = Build.Prop(parent, "IceCrystal", pos - Vector3.new(0, 0.4, 0), (4 + seed % 4) * scale, seed, seed * 0.37)
+	if prop then
+		local part = prop:FindFirstChildWhichIsA("BasePart", true)
+		if withLight and part then
+			Build.Light(part, color, 14 * scale, 1.4)
+		end
+		return prop
+	end
+	return crystalCluster(parent, pos, scale, color, withLight)
+end
+
+-- Дерево ледяного леса: снежная ель или светящееся дерево (3D-модели), иначе процедурное
+local function forestTree(parent, pos: Vector3, height: number, tint: Color3, seed: number)
+	return Build.Prop(parent, seed % 3 == 0 and "GlowTree" or "SnowPine", pos - Vector3.new(0, 0.5, 0), height * (seed % 3 == 0 and 1.1 or 1.3), seed, seed * 1.3)
+end
+
 local function iceTree(parent, pos: Vector3, height: number, tint: Color3, seed: number)
 	local tree = Build.Model(parent, "IceTree")
 	local r = rng(seed)
@@ -268,7 +287,7 @@ local function buildValley(world, folder, o: Vector3)
 	for i = 1, 16 do
 		local p = z + Vector3.new(r:NextNumber(-120, 120), 0, r:NextNumber(-110, 100))
 		if (p - (z + Vector3.new(0, 0, 60))).Magnitude > 22 then
-			crystalCluster(valley, surface(p), 0.8 + r:NextNumber() * 0.9, palette[i % #palette + 1], i % 2 == 0)
+			decoCrystal(valley, surface(p), 0.8 + r:NextNumber() * 0.9, palette[i % #palette + 1], i % 2 == 0)
 		end
 	end
 	for i = 1, 10 do
@@ -380,7 +399,7 @@ local function buildCave(world, folder, o: Vector3)
 	-- Декоративные гигантские кристаллы и сталактиты
 	for i = 1, 18 do
 		local p = z + Vector3.new(r:NextNumber(-70, 70), 0, r:NextNumber(-60, 60))
-		crystalCluster(cave, p, 1.4 + r:NextNumber() * 1.4, i % 3 == 0 and C.CrystalPink or (i % 3 == 1 and C.Crystal or C.Violet), i % 2 == 0)
+		decoCrystal(cave, p, 1.4 + r:NextNumber() * 1.4, i % 3 == 0 and C.CrystalPink or (i % 3 == 1 and C.Crystal or C.Violet), i % 2 == 0)
 	end
 	for i = 1, 16 do
 		local p = z + Vector3.new(r:NextNumber(-70, 70), 30, r:NextNumber(-60, 60))
@@ -416,8 +435,8 @@ local function buildCave(world, folder, o: Vector3)
 
 	-- Камера Крими: КРИМИ в ледяной ловушке
 	local chamber = z + Vector3.new(-55, 0, 0)
-	crystalCluster(cave, chamber + Vector3.new(-12, 0, -10), 1.6, C.CrystalPink, true)
-	crystalCluster(cave, chamber + Vector3.new(-12, 0, 12), 1.6, C.Crystal, true)
+	decoCrystal(cave, chamber + Vector3.new(-12, 0, -10), 1.6, C.CrystalPink, true)
+	decoCrystal(cave, chamber + Vector3.new(-12, 0, 12), 1.6, C.Crystal, true)
 	local trap = cage(cave, chamber, 8)
 	local kreemi = placeCreature(cave, "Kreemi", CFrame.new(chamber + Vector3.new(0, 3, 0)) * CFrame.Angles(0, math.rad(90), 0), 1.3)
 	local freePart = Build.Part(cave, { Size = Vector3.new(6, 6, 6), CFrame = CFrame.new(chamber + Vector3.new(0, 3, 0)), Transparency = 1, CanCollide = false })
@@ -449,7 +468,10 @@ local function buildForest(world, folder, o: Vector3)
 	for i = 1, 30 do
 		local p = z + Vector3.new(r:NextNumber(-95, 95), 0, r:NextNumber(-95, 95))
 		if (p - z).Magnitude > 18 then
-			iceTree(forest, p, 12 + r:NextNumber() * 14, tints[i % 4 + 1], i)
+			local h = 12 + r:NextNumber() * 14
+			if not forestTree(forest, p, h, tints[i % 4 + 1], i) then
+				iceTree(forest, p, h, tints[i % 4 + 1], i)
+			end
 		end
 	end
 	for i = 1, 24 do
@@ -612,7 +634,7 @@ local function buildDragonCave(world, folder, o: Vector3)
 	world.Creatures.Frostik = { Model = frostik, Prompt = Build.Prompt(fPart, "Подружиться", "Фростик", 2, 10), NeedsDragon = true }
 	for i = 1, 8 do
 		local a = i / 8 * math.pi * 2
-		crystalCluster(cave, z + Vector3.new(math.cos(a) * 34, 0, math.sin(a) * 34), 2, i % 2 == 0 and C.Crystal or C.Violet, true)
+		decoCrystal(cave, z + Vector3.new(math.cos(a) * 34, 0, math.sin(a) * 34), 2, i % 2 == 0 and C.Crystal or C.Violet, true)
 	end
 	anomaly(world, z + Vector3.new(-25, 1, 20), "Secret", { Crystals = 6, Coins = 100 }, "Чешуйка дракона")
 end

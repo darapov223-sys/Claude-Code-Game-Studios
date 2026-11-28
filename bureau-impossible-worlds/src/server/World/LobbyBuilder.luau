@@ -236,6 +236,14 @@ local function terrainIsland(top: Vector3, radius: number, depthSteps: number)
 end
 
 local function tree(parent, pos: Vector3, style: string, r)
+	-- Готовая 3D-модель, если она есть в плейсе (светящееся дерево вместо кристального)
+	local prop = Build.Prop(parent, style == "Crystal" and "GlowTree" or "LobbyTree", pos, 16 + r:NextNumber() * 8, r:NextInteger(1, 12), r:NextNumber() * math.pi * 2)
+	if prop then
+		if r:NextNumber() < 0.5 then
+			Build.Prop(parent, "Bush", pos + Vector3.new(r:NextNumber(-7, 7), 0, r:NextNumber(-7, 7)), 3 + r:NextNumber() * 2, 1, r:NextNumber() * 6)
+		end
+		return prop
+	end
 	local h = 9 + r:NextNumber() * 7
 	local model = Build.Model(parent, "Tree")
 	Build.Pillar(model, pos, h, 1.6 + r:NextNumber() * 0.8, Color3.fromRGB(110, 72, 52), Enum.Material.Wood)
@@ -263,6 +271,15 @@ local function tree(parent, pos: Vector3, style: string, r)
 end
 
 local function mushroom(parent, pos: Vector3, color: Color3, scale: number)
+	local pick = math.floor(color.R * 7 + color.G * 5 + color.B * 3 + scale * 10)
+	local prop = Build.Prop(parent, "Mushroom", pos, 4.5 * scale, pick, pick * 0.7)
+	if prop then
+		local part = prop:FindFirstChildWhichIsA("BasePart", true)
+		if part then
+			Build.Light(part, color, 10 * scale, 0.8)
+		end
+		return
+	end
 	Build.Pillar(parent, pos, 2.2 * scale, 0.8 * scale, Color3.fromRGB(245, 240, 230), Enum.Material.SmoothPlastic, { CanCollide = false })
 	local cap = Build.Ball(parent, pos + Vector3.new(0, 2.2 * scale, 0), 2.6 * scale, color, Enum.Material.Neon, { CanCollide = false })
 	Build.Light(cap, color, 8 * scale, 0.8)
@@ -270,6 +287,14 @@ local function mushroom(parent, pos: Vector3, color: Color3, scale: number)
 end
 
 local function crystalCluster(parent, pos: Vector3, color: Color3, scale: number, r)
+	local prop = Build.Prop(parent, "Crystal", pos, 6 * scale, r:NextInteger(1, 12), r:NextNumber() * math.pi * 2)
+	if prop then
+		local part = prop:FindFirstChildWhichIsA("BasePart", true)
+		if part then
+			Build.Light(part, color, 14 * scale, 1.2)
+		end
+		return part
+	end
 	local first
 	for i = 1, 5 do
 		local a = i / 5 * math.pi * 2 + r:NextNumber()
@@ -526,9 +551,15 @@ local function buildPlaza(parent, o: Vector3)
 	bridge(plaza, o + Vector3.new(146, 0.2, -20), o + Vector3.new(195, 4.2, -20))
 	-- Сундуки-находки на дальних островах (украшение)
 	for _, x in { -215, 215 } do
-		local chest = Build.Part(plaza, { Size = Vector3.new(4, 3, 3), CFrame = CFrame.new(o + Vector3.new(x, 5.5, -20)), Color = Color3.fromRGB(150, 95, 55), Material = Enum.Material.WoodPlanks })
-		Build.Part(plaza, { Size = Vector3.new(4.2, 0.6, 3.2), CFrame = chest.CFrame * CFrame.new(0, 1.2, 0), Color = Color3.fromRGB(255, 205, 110), Material = Enum.Material.Metal })
-		local glow = Build.Part(plaza, { Size = Vector3.new(3.4, 0.4, 2.4), CFrame = chest.CFrame * CFrame.new(0, 1.7, 0), Color = Color3.fromRGB(255, 220, 120), Material = Enum.Material.Neon, CanCollide = false })
+		local glow
+		local prop = Build.Prop(plaza, "Chest", o + Vector3.new(x, 4, -20), 5, x > 0 and 1 or 2, x > 0 and -math.pi / 2 or math.pi / 2)
+		if prop then
+			glow = Build.Part(plaza, { Size = Vector3.new(3, 0.3, 2), CFrame = CFrame.new(o + Vector3.new(x, 8.5, -20)), Transparency = 1, CanCollide = false })
+		else
+			local chest = Build.Part(plaza, { Size = Vector3.new(4, 3, 3), CFrame = CFrame.new(o + Vector3.new(x, 5.5, -20)), Color = Color3.fromRGB(150, 95, 55), Material = Enum.Material.WoodPlanks })
+			Build.Part(plaza, { Size = Vector3.new(4.2, 0.6, 3.2), CFrame = chest.CFrame * CFrame.new(0, 1.2, 0), Color = Color3.fromRGB(255, 205, 110), Material = Enum.Material.Metal })
+			glow = Build.Part(plaza, { Size = Vector3.new(3.4, 0.4, 2.4), CFrame = chest.CFrame * CFrame.new(0, 1.7, 0), Color = Color3.fromRGB(255, 220, 120), Material = Enum.Material.Neon, CanCollide = false })
+		end
 		Build.Light(glow, Color3.fromRGB(255, 210, 120), 18, 2)
 		Build.Particles(glow, "Sparkle", Color3.fromRGB(255, 225, 140), 12)
 	end
