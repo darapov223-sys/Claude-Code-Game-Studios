@@ -122,3 +122,13 @@
 - Чтобы заменить процедурное существо на свою 3D-модель: положи модель в
   `ReplicatedStorage → Assets → Creatures → <PetId>` (например `Kreemi`), с
   частью `Root` как PrimaryPart.
+
+## 3D-модели (ReplicatedStorage.Assets.Props)
+
+Готовые модели из Creator Store лежат в плейсе (не в коде) в папке
+`ReplicatedStorage > Assets > Props > <категория>`: LobbyTree, Bush, GlowTree,
+Mushroom, Crystal, IceCrystal, SnowPine, Chest. Скрипты из них удалены.
+Код (`Build.Prop`) берёт случайный вариант из категории, подгоняет размер и ставит
+на землю. Если папки нет, вместо моделей строятся простые фигуры из деталей.
+Чтобы добавить модель: положи Model без скриптов в нужную категорию и сохрани плейс.
+Рабочий плейс с моделями: `Documents/BureauImpossibleWorlds.rbxl` на компьютере Дмитрия.
