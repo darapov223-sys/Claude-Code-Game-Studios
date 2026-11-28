@@ -36,7 +36,7 @@ local C = {
 	Ice = Color3.fromRGB(150, 225, 255),
 	Neon = Color3.fromRGB(90, 220, 255),
 	Pink = Color3.fromRGB(255, 120, 200),
-	Fridge = Color3.fromRGB(238, 232, 214),
+	Fridge = Color3.fromRGB(222, 216, 200),
 	Chrome = Color3.fromRGB(215, 220, 228),
 	Dark = Color3.fromRGB(25, 30, 50),
 }
@@ -427,7 +427,7 @@ local function buildPlaza(parent, o: Vector3)
 	terrain:FillBlock(CFrame.new(o + Vector3.new(0, -2, 112)), Vector3.new(272, 4, 48), Enum.Material.Slate)
 	terrain:FillBlock(CFrame.new(o + Vector3.new(0, 3, 112)), Vector3.new(272, 6, 48), Enum.Material.Air)
 	-- Мощёная площадь с кольцами
-	Build.Part(plaza, { Name = "Floor", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 190, 190), CFrame = CFrame.new(center + Vector3.new(0, -0.45, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(215, 200, 180), Material = Enum.Material.Cobblestone })
+	Build.Part(plaza, { Name = "Floor", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 190, 190), CFrame = CFrame.new(center + Vector3.new(0, -0.45, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(250, 232, 205), Material = Enum.Material.Pavement })
 	for i, rad in { 34, 52, 74, 94 } do
 		Build.Part(plaza, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, rad * 2, rad * 2), CFrame = CFrame.new(o + Vector3.new(0, 0.06 + 0.02 * i, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = i % 2 == 0 and Color3.fromRGB(110, 230, 255) or Color3.fromRGB(255, 205, 110), Material = i % 2 == 0 and Enum.Material.Neon or Enum.Material.Metal, CanCollide = false, Transparency = i % 2 == 0 and 0.55 or 0 })
 	end

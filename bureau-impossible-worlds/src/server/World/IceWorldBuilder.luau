@@ -263,6 +263,20 @@ local function buildValley(world, folder, o: Vector3)
 			iceSpike(valley, p, 4 + r:NextNumber() * 9, r:NextNumber(-0.25, 0.25), i % 5 == 0 and C.CrystalPink or nil)
 		end
 	end
+	-- Цветные светящиеся кристаллы и парящие льдинки — чтобы долина не была просто белой
+	local palette = { C.Crystal, C.CrystalPink, C.Violet, Color3.fromRGB(255, 210, 110) }
+	for i = 1, 16 do
+		local p = z + Vector3.new(r:NextNumber(-120, 120), 0, r:NextNumber(-110, 100))
+		if (p - (z + Vector3.new(0, 0, 60))).Magnitude > 22 then
+			crystalCluster(valley, surface(p), 0.8 + r:NextNumber() * 0.9, palette[i % #palette + 1], i % 2 == 0)
+		end
+	end
+	for i = 1, 10 do
+		local a = i / 10 * math.pi * 2
+		local shard = Build.Part(valley, { Size = Vector3.new(3 + r:NextNumber() * 4, 6 + r:NextNumber() * 8, 3 + r:NextNumber() * 4), CFrame = CFrame.new(z + Vector3.new(math.cos(a) * 90, 45 + r:NextNumber() * 30, math.sin(a) * 80)) * CFrame.Angles(r:NextNumber(), r:NextNumber(), r:NextNumber()), Color = palette[i % #palette + 1], Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false })
+		Build.Float(shard, 2, 0.15)
+		Build.Light(shard, palette[i % #palette + 1], 20, 1)
+	end
 	-- Портал прибытия/возвращения — огромная светящаяся "дверца холодильника"
 	local arrival = z + Vector3.new(0, 0, 70)
 	local frame = Build.Model(valley, "ReturnPortal")
