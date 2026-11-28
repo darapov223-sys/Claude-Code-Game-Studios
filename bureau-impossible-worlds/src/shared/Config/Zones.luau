@@ -101,12 +101,12 @@ Zones.List = {
 Zones.Order = { "FrozenValley", "CrystalCave", "IceForest", "FrozenLake", "DragonCave" }
 
 Zones.Lobby = {
-	Ambient = Color3.fromRGB(110, 110, 135),
+	Ambient = Color3.fromRGB(170, 165, 190), -- лобби под крышей: светлый рассеянный свет
 	FogColor = Color3.fromRGB(60, 60, 90),
 	Density = 0.18,
 	Tint = Color3.fromRGB(255, 245, 235),
-	Brightness = 1.6,
-	ClockTime = 19.5,
+	Brightness = 2.2,
+	ClockTime = 14,
 }
 
 return Zones
