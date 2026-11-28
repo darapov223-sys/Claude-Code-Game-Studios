@@ -11,7 +11,7 @@
 
 	Всё, к чему можно подойти, помечено ProximityPrompt с атрибутом:
 	  OpenUI = "Expedition" | "Shop" | "Upgrades" | "Collection" | "Quests" | "Base"
-	  Action = "ClaimDaily" | "SellAll" | "ShowPet" | "Talk" | "Secret"
+	  Action = "ClaimDaily" | "SellAll" | "ShowPet" | "Talk" | "Secret" | "StarRush"
 ]]
 
 local Players = game:GetService("Players")
@@ -841,6 +841,21 @@ function LobbyBuilder.Build(parent: Instance)
 	Build.Label(stageFloor, "✨ СЦЕНА ПИТОМЦЕВ", C.Pink, 7, 10)
 	result.Prompts.Stage = prompt(stageFloor, "Показать питомца", "Сцена", { Action = "ShowPet" }, 0, 16)
 	result.StageCenter = stPos
+
+	-- «Звёздный забег»: стартовая площадка мини-игры на время
+	local rushPos = o + Vector3.new(-40, 0, 76)
+	local rush = Build.Model(lobby, "StarRushPad")
+	local rushBase = Build.Pillar(rush, rushPos, 1, 12, Color3.fromRGB(40, 45, 80), Enum.Material.Marble)
+	local rushRing = Build.Pillar(rush, rushPos + Vector3.new(0, 1, 0), 0.2, 12.6, Color3.fromRGB(255, 215, 90), Enum.Material.Neon, { CanCollide = false })
+	Build.Pulse(rushRing, 1.6)
+	local rushStar = Build.Ball(rush, rushPos + Vector3.new(0, 6, 0), 2.6, Color3.fromRGB(255, 215, 90), Enum.Material.Neon, { CanCollide = false })
+	for k = 0, 2 do
+		Build.Part(rushStar, { Size = Vector3.new(0.4, 5, 0.4), CFrame = CFrame.new(rushPos + Vector3.new(0, 6, 0)) * CFrame.Angles(0, 0, math.rad(k * 60)), Color = Color3.fromRGB(255, 215, 90), Material = Enum.Material.Neon, CanCollide = false })
+	end
+	Build.Light(rushStar, Color3.fromRGB(255, 220, 140), 14, 2)
+	Build.Particles(rushStar, "Sparkle", Color3.fromRGB(255, 230, 150), 8)
+	Build.Label(rushBase, "⭐ ЗВЁЗДНЫЙ ЗАБЕГ", Color3.fromRGB(255, 215, 90), 10, 10)
+	result.Prompts.StarRush = prompt(rushBase, "Старт!", "Собери звёзды за 45 сек", { Action = "StarRush" }, 0, 12)
 
 	-- Информационные панели у спавна
 	infoPanel(lobby, CFrame.new(o + Vector3.new(14, 0, 62)) * CFrame.Angles(0, math.rad(200), 0), "КАК ИГРАТЬ", {

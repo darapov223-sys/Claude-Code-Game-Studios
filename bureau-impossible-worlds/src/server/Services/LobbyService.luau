@@ -72,6 +72,8 @@ function LobbyService:Setup(lobbyInfo)
 					services.SecurityService:Fire(player, "Dialog", "Доктор Нора", noraLines(player))
 				elseif action == "Secret" then
 					self:FindSecret(player, prompt:GetAttribute("Secret"))
+				elseif action == "StarRush" then
+					self:StartStarRush(player)
 				end
 			end)
 		end
@@ -147,5 +149,138 @@ function LobbyService:RunSnowfallEvent()
 	task.wait(1.2)
 	folder:Destroy()
 end
+
+---------------------------------------------------------------------------
+-- «Звёздный забег»: личная мини-игра на время. Звёзды разбросаны по всему
+-- залу, на крышах и уступах. Собираешь касанием — бежишь, прыгаешь, лезешь.
+---------------------------------------------------------------------------
+LobbyService.StarRush = {
+	Stars = 15,
+	Duration = 45,
+	Cooldown = 20,
+	CoinsPerStar = 5,
+	XpPerStar = 4,
+	AllBonus = { Coins = 60, Xp = 40 },
+}
+local runs = {} -- [player] = { Folder, Left, Got, EndsAt }
+local lastRun = {} -- [player] = os.clock()
+
+local function starPositions(count: number): { Vector3 }
+	local origin = GameConfig.Lobby.Origin
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = {}
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(ignore, p.Character)
+		end
+	end
+	local events = workspace:FindFirstChild("StarRush")
+	if events then
+		table.insert(ignore, events)
+	end
+	params.FilterDescendantsInstances = ignore
+	local result = {}
+	local tries = 0
+	while #result < count and tries < count * 12 do
+		tries += 1
+		local a = math.random() * math.pi * 2
+		local r = 14 + math.random() * 96
+		local from = origin + Vector3.new(math.cos(a) * r, 90, math.sin(a) * r)
+		local hit = workspace:Raycast(from, Vector3.new(0, -120, 0), params)
+		if hit and hit.Instance.CanCollide and hit.Position.Y < origin.Y + 55 and hit.Normal.Y > 0.6 then
+			local pos = hit.Position + Vector3.new(0, 3, 0)
+			local ok = true
+			for _, other in result do
+				if (other - pos).Magnitude < 14 then
+					ok = false
+					break
+				end
+			end
+			if ok then
+				table.insert(result, pos)
+			end
+		end
+	end
+	return result
+end
+
+local function endRun(player: Player, finished: boolean)
+	local run = runs[player]
+	if not run then
+		return
+	end
+	runs[player] = nil
+	lastRun[player] = os.clock()
+	if run.Folder then
+		run.Folder:Destroy()
+	end
+	if player.Parent then
+		services.SecurityService:Fire(player, "Effect", "StarRushEnd", { Got = run.Got, Total = run.Total, All = finished })
+	end
+end
+
+function LobbyService:StartStarRush(player: Player)
+	if runs[player] then
+		services.SecurityService:Notify(player, "Забег уже идёт — собирай звёзды!", "Info", "⭐")
+		return
+	end
+	local cfg = self.StarRush
+	local since = os.clock() - (lastRun[player] or -999)
+	if since < cfg.Cooldown then
+		services.SecurityService:Notify(player, "Отдышись! Новый забег через " .. math.ceil(cfg.Cooldown - since) .. " сек.", "Info", "⏱️")
+		return
+	end
+	local positions = starPositions(cfg.Stars)
+	if #positions == 0 then
+		return
+	end
+	local root = workspace:FindFirstChild("StarRush") or Build.Folder(workspace, "StarRush")
+	local folder = Build.Folder(root, "Run_" .. player.UserId)
+	local run = { Folder = folder, Got = 0, Total = #positions, Left = #positions }
+	runs[player] = run
+	local gold = Color3.fromRGB(255, 215, 90)
+	for i, pos in positions do
+		local star = Build.Part(folder, { Name = "Star", Shape = Enum.PartType.Ball, Size = Vector3.new(2.4, 2.4, 2.4), CFrame = CFrame.new(pos), Color = gold, Material = Enum.Material.Neon, CanCollide = false, CanQuery = false })
+		star:SetAttribute("Owner", player.UserId)
+		for k = 0, 2 do
+			local ray = Build.Part(star, { Name = "Ray", Size = Vector3.new(0.35, 4.4, 0.35), CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(k * 60)), Color = gold, Material = Enum.Material.Neon, CanCollide = false, CanTouch = false, CanQuery = false })
+			ray:SetAttribute("Owner", player.UserId)
+		end
+		Build.Light(star, gold, 10, 1.6)
+		Build.Particles(star, "Sparkle", gold, 6)
+		local taken = false
+		star.Touched:Connect(function(hit)
+			if taken or runs[player] ~= run then
+				return
+			end
+			local character = player.Character
+			if not character or not hit:IsDescendantOf(character) then
+				return
+			end
+			taken = true
+			run.Got += 1
+			run.Left -= 1
+			star:Destroy()
+			services.EconomyService:Grant(player, { Coins = cfg.CoinsPerStar, Xp = cfg.XpPerStar }, nil, true)
+			services.SecurityService:Fire(player, "Effect", "StarRushStar", { Position = pos, Got = run.Got, Total = run.Total, Index = i })
+			if run.Left <= 0 then
+				services.EconomyService:Grant(player, cfg.AllBonus, "Звёздный забег — все звёзды!")
+				endRun(player, true)
+			end
+		end)
+	end
+	services.SecurityService:Fire(player, "Effect", "StarRushStart", { Total = run.Total, Duration = cfg.Duration })
+	task.delay(cfg.Duration, function()
+		if runs[player] == run then
+			endRun(player, false)
+		end
+	end)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	endRun(player, false)
+	lastRun[player] = nil
+end)
 
 return LobbyService

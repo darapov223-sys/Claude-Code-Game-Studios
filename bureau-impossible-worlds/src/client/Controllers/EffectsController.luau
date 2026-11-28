@@ -221,6 +221,134 @@ local function watchEmotes(player: Player)
 	player.CharacterAdded:Connect(hook)
 end
 
+
+-- «Звёздный забег»: таймер и счётчик сверху, свои звёзды видны сквозь стены,
+-- чужие звёзды (забег другого игрока) скрыты.
+local rush = { Hud = nil, Label = nil, EndsAt = 0, Got = 0, Total = 0 }
+
+local function rushText()
+	local left = math.max(0, math.ceil(rush.EndsAt - os.clock()))
+	return string.format("⭐ %d / %d    ⏱️ %d", rush.Got, rush.Total, left)
+end
+
+local function decorateStar(part: Instance)
+	if not part:IsA("BasePart") or part.Name ~= "Star" then
+		return
+	end
+	if part:GetAttribute("Owner") ~= localPlayer.UserId then
+		part.LocalTransparencyModifier = 1
+		for _, d in part:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.LocalTransparencyModifier = 1
+			elseif d:IsA("ParticleEmitter") or d:IsA("Light") then
+				d.Enabled = false
+			end
+		end
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(34, 34)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.Parent = part
+	local icon = Instance.new("TextLabel")
+	icon.Size = UDim2.fromScale(1, 1)
+	icon.BackgroundTransparency = 1
+	icon.Text = "⭐"
+	icon.TextScaled = true
+	icon.Parent = gui
+end
+
+local function watchStars()
+	local function hook(folder: Instance)
+		folder.DescendantAdded:Connect(function(d)
+			task.defer(decorateStar, d)
+		end)
+		for _, d in folder:GetDescendants() do
+			decorateStar(d)
+		end
+	end
+	local existing = workspace:FindFirstChild("StarRush")
+	if existing then
+		hook(existing)
+	end
+	workspace.ChildAdded:Connect(function(child)
+		if child.Name == "StarRush" then
+			hook(child)
+		end
+	end)
+	-- звёзды медленно вращаются (только у себя на экране, сервер не нагружаем)
+	RunService.RenderStepped:Connect(function(dt)
+		local folder = workspace:FindFirstChild("StarRush")
+		if not folder or rush.Total == 0 then
+			return
+		end
+		for _, star in folder:GetDescendants() do
+			if star.Name == "Star" and star:IsA("BasePart") then
+				local spin = CFrame.new(star.Position) * CFrame.Angles(0, dt * 2, 0) * CFrame.new(-star.Position)
+				for _, ray in star:GetChildren() do
+					if ray:IsA("BasePart") then
+						ray.CFrame = spin * ray.CFrame
+					end
+				end
+			end
+		end
+	end)
+end
+
+local function rushStart(params)
+	rush.Total = params.Total or 0
+	rush.Got = 0
+	rush.EndsAt = os.clock() + (params.Duration or 45)
+	if rush.Hud then
+		rush.Hud:Destroy()
+	end
+	local hud = Kit.Make("Frame", Kit.Root, {
+		Name = "StarRushHud",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 70),
+		Size = UDim2.fromOffset(260, 52),
+		BackgroundColor3 = Color3.fromRGB(30, 25, 60),
+		BackgroundTransparency = 0.2,
+		ZIndex = 20,
+	})
+	Kit.Corner(hud, 16)
+	Kit.Stroke(hud, T.Gold, 2)
+	rush.Label = Kit.Text(hud, rushText(), 26, { Size = UDim2.fromScale(1, 1), TextColor3 = T.Gold, ZIndex = 21 })
+	rush.Hud = hud
+	EffectsController.Banner("⭐ Звёздный забег!", "Беги, прыгай, лезь на крыши — собери все звёзды", T.Gold, 2.6)
+	SoundController.Play("LevelUp", nil, 1.4)
+	task.spawn(function()
+		while rush.Hud == hud and hud.Parent do
+			rush.Label.Text = rushText()
+			task.wait(0.25)
+		end
+	end)
+end
+
+local function rushStar(params)
+	rush.Got = params.Got or rush.Got + 1
+	if rush.Label then
+		rush.Label.Text = rushText()
+	end
+	worldText(params.Position, "+⭐", T.Gold)
+	SoundController.Play("Crystal", params.Position, 1 + rush.Got * 0.05)
+end
+
+local function rushEnd(params)
+	if rush.Hud then
+		rush.Hud:Destroy()
+		rush.Hud = nil
+	end
+	rush.Total = 0
+	if params.All then
+		EffectsController.Banner("🏆 Все звёзды собраны!", "Ты — самый быстрый исследователь Бюро", T.Gold, 3.4)
+		fireworks()
+	else
+		EffectsController.Banner("⏱️ Время вышло!", "Собрано звёзд: " .. (params.Got or 0) .. " из " .. (params.Total or 0) .. ". Попробуй ещё!", T.Accent, 3)
+	end
+end
+
 function EffectsController.Init()
 	fader = Kit.Make("Frame", Kit.Root, {
 		Name = "Fader",
@@ -235,6 +363,7 @@ function EffectsController.Init()
 		watchEmotes(p)
 	end
 	Players.PlayerAdded:Connect(watchEmotes)
+	watchStars()
 
 	Net.Get("Effect").OnClientEvent:Connect(function(name, params)
 		params = params or {}
@@ -297,6 +426,12 @@ function EffectsController.Init()
 			fireworks()
 		elseif name == "LobbyEvent" then
 			EffectsController.Banner("❄️ Аномальный снегопад!", "Лови золотые снежинки по всему залу", T.Gold, 3)
+		elseif name == "StarRushStart" then
+			rushStart(params)
+		elseif name == "StarRushStar" then
+			rushStar(params)
+		elseif name == "StarRushEnd" then
+			rushEnd(params)
 		elseif name == "Upgrade" then
 			SoundController.Play("LevelUp", nil, 1.3)
 		end
