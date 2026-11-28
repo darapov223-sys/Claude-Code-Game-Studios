@@ -11,7 +11,7 @@
 
 	Всё, к чему можно подойти, помечено ProximityPrompt с атрибутом:
 	  OpenUI = "Expedition" | "Shop" | "Upgrades" | "Collection" | "Quests" | "Base"
-	  Action = "ClaimDaily" | "SellAll" | "ShowPet" | "Talk" | "Secret" | "StarRush"
+	  Action = "ClaimDaily" | "SellAll" | "ShowPet" | "Talk" | "Secret" | "StarRush" | "Memory"
 ]]
 
 local Players = game:GetService("Players")
@@ -53,6 +53,103 @@ end
 -- NPC сотрудники Бюро: настоящие R15-аватары из HumanoidDescription
 ---------------------------------------------------------------------------
 -- Номер готовой модели персонажа в Assets.Props/Npc для каждого NPC
+local makeChibi
+
+-- Мультяшные округлые персонажи: большая голова, глаза-бусинки, румянец.
+-- Всё из сфер/эллипсоидов (SpecialMesh Sphere), никаких кубов.
+local NPC_STYLE = {
+	["Доктор Нора"] = { Skin = Color3.fromRGB(245, 205, 175), Hair = Color3.fromRGB(150, 90, 200), Outfit = Color3.fromRGB(250, 252, 255), Under = Color3.fromRGB(90, 110, 220), Accent = Color3.fromRGB(120, 230, 255), Kind = "Scientist" },
+	["Люми"] = { Skin = Color3.fromRGB(255, 220, 195), Hair = Color3.fromRGB(255, 140, 190), Outfit = Color3.fromRGB(255, 170, 210), Under = Color3.fromRGB(255, 240, 250), Accent = Color3.fromRGB(255, 230, 120), Kind = "Keeper" },
+	["Механик Болт"] = { Skin = Color3.fromRGB(200, 150, 115), Hair = Color3.fromRGB(90, 60, 40), Outfit = Color3.fromRGB(80, 140, 230), Under = Color3.fromRGB(255, 200, 80), Accent = Color3.fromRGB(255, 190, 60), Kind = "Mechanic" },
+}
+
+local function blob(parent, cf: CFrame, size: Vector3, color: Color3, material: Enum.Material?, name: string?)
+	local part = Build.Part(parent, { Name = name or "Blob", Size = size, CFrame = cf, Color = color, Material = material or Enum.Material.SmoothPlastic, CanCollide = false })
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	return part
+end
+
+makeChibi = function(parent, name: string, cf: CFrame)
+	local st = NPC_STYLE[name] or NPC_STYLE["Доктор Нора"]
+	local model = Build.Model(parent, name)
+	local g = cf * CFrame.new(0, -3, 0) -- точка на земле
+	local dark = Color3.fromRGB(40, 35, 55)
+	-- ножки и ботинки
+	for _, x in { -0.55, 0.55 } do
+		blob(model, g * CFrame.new(x, 0.9, 0), Vector3.new(0.7, 1.4, 0.7), st.Under)
+		blob(model, g * CFrame.new(x, 0.3, -0.15), Vector3.new(0.9, 0.6, 1.2), dark)
+	end
+	-- тело-капелька
+	local body = blob(model, g * CFrame.new(0, 2.4, 0), Vector3.new(2.4, 2.6, 2), st.Outfit, Enum.Material.SmoothPlastic, "Body")
+	model.PrimaryPart = body
+	if st.Kind == "Scientist" then
+		-- халат расходится, под ним цветная кофта и бейдж
+		blob(model, g * CFrame.new(0, 2.6, -0.75), Vector3.new(0.9, 1.6, 0.6), st.Under)
+		local badge = blob(model, g * CFrame.new(0.6, 2.9, -0.95), Vector3.new(0.4, 0.4, 0.15), st.Accent, Enum.Material.Neon)
+		Build.Pulse(badge, 2)
+	elseif st.Kind == "Keeper" then
+		-- пышная юбка и фартук
+		blob(model, g * CFrame.new(0, 1.7, 0), Vector3.new(3, 1.3, 2.6), st.Outfit)
+		blob(model, g * CFrame.new(0, 2.1, -0.9), Vector3.new(1.4, 1.6, 0.5), st.Under)
+	else
+		-- комбинезон с карманом и пояс с инструментами
+		blob(model, g * CFrame.new(0, 2.7, -0.85), Vector3.new(1, 0.8, 0.4), st.Accent)
+		blob(model, g * CFrame.new(0, 1.8, 0), Vector3.new(2.5, 0.45, 2.1), Color3.fromRGB(120, 80, 50))
+		Build.Part(model, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 0.35, 0.35), CFrame = g * CFrame.new(1.15, 1.6, -0.3) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(190, 195, 205), Material = Enum.Material.Metal, CanCollide = false })
+	end
+	-- ручки
+	for _, side in { -1, 1 } do
+		blob(model, g * CFrame.new(side * 1.25, 2.4, 0) * CFrame.Angles(0, 0, math.rad(side * 18)), Vector3.new(0.6, 1.5, 0.6), st.Outfit)
+		blob(model, g * CFrame.new(side * 1.45, 1.6, -0.05), Vector3.new(0.6, 0.6, 0.6), st.Skin)
+	end
+	-- голова
+	local hy = 4.9
+	blob(model, g * CFrame.new(0, hy, 0), Vector3.new(2.9, 2.7, 2.7), st.Skin, Enum.Material.SmoothPlastic, "Head")
+	-- глаза-бусинки с бликами
+	for _, x in { -0.55, 0.55 } do
+		blob(model, g * CFrame.new(x, hy + 0.05, -1.25), Vector3.new(0.45, 0.65, 0.3), dark, Enum.Material.SmoothPlastic)
+		blob(model, g * CFrame.new(x + 0.08, hy + 0.2, -1.38), Vector3.new(0.16, 0.16, 0.1), Color3.new(1, 1, 1), Enum.Material.Neon)
+		blob(model, g * CFrame.new(x * 1.6, hy - 0.4, -1.12), Vector3.new(0.5, 0.28, 0.2), Color3.fromRGB(255, 150, 160))
+	end
+	-- улыбка
+	blob(model, g * CFrame.new(0, hy - 0.55, -1.27), Vector3.new(0.5, 0.18, 0.15), Color3.fromRGB(150, 60, 70))
+	-- причёски и головные уборы
+	if st.Kind == "Scientist" then
+		blob(model, g * CFrame.new(0, hy + 0.7, 0.2), Vector3.new(3.1, 1.8, 2.9), st.Hair)
+		blob(model, g * CFrame.new(0, hy + 1.7, 0.6), Vector3.new(1.3, 1.3, 1.3), st.Hair) -- пучок
+		for _, x in { -1.2, 1.2 } do
+			blob(model, g * CFrame.new(x, hy - 0.3, 0.2), Vector3.new(0.7, 1.8, 1.6), st.Hair)
+		end
+		-- очки-кругляши
+		for _, x in { -0.55, 0.55 } do
+			Build.Part(model, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 0.85, 0.85), CFrame = g * CFrame.new(x, hy + 0.05, -1.42) * CFrame.Angles(0, math.rad(90), 0), Color = st.Accent, Material = Enum.Material.Glass, Transparency = 0.5, CanCollide = false })
+		end
+	elseif st.Kind == "Keeper" then
+		blob(model, g * CFrame.new(0, hy + 0.6, 0.25), Vector3.new(3.1, 1.9, 2.9), st.Hair)
+		for _, x in { -1.6, 1.6 } do -- хвостики
+			blob(model, g * CFrame.new(x, hy + 0.3, 0.4), Vector3.new(1, 1.3, 1), st.Hair)
+		end
+		-- бантик
+		for _, x in { -0.45, 0.45 } do
+			blob(model, g * CFrame.new(x, hy + 1.55, -0.1) * CFrame.Angles(0, 0, math.rad(x > 0 and -25 or 25)), Vector3.new(0.8, 0.5, 0.35), st.Accent, Enum.Material.Neon)
+		end
+	else
+		-- каска и защитные очки на лбу
+		blob(model, g * CFrame.new(0, hy + 0.75, 0), Vector3.new(3.1, 1.9, 3), st.Accent)
+		Build.Part(model, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.18, 3.6, 3.6), CFrame = g * CFrame.new(0, hy + 0.35, -0.15) * CFrame.Angles(0, 0, math.rad(90)), Color = st.Accent, Material = Enum.Material.SmoothPlastic, CanCollide = false })
+		for _, x in { -0.55, 0.55 } do
+			Build.Part(model, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.7, 0.7), CFrame = g * CFrame.new(x, hy + 0.65, -1.3) * CFrame.Angles(0, math.rad(90), math.rad(-15)), Color = Color3.fromRGB(120, 220, 255), Material = Enum.Material.Neon, Transparency = 0.2, CanCollide = false })
+		end
+		blob(model, g * CFrame.new(0, hy - 0.85, -1.05), Vector3.new(1.4, 0.5, 0.6), st.Hair) -- усы
+	end
+	-- невидимая «опора» для подсказок и надписи
+	local root = Build.Part(model, { Name = "HumanoidRootPart", Size = Vector3.new(2.6, 6, 2.6), CFrame = g * CFrame.new(0, 3, 0), Transparency = 1, CanCollide = true })
+	Build.Float(model, 0.12, 0)
+	return model, root
+end
+
 local NPC_MODEL = { ["Доктор Нора"] = 1, ["Люми"] = 2, ["Механик Болт"] = 3 }
 
 local function makeNpc(parent, name: string, title: string, cf: CFrame, skin: Color3, shirt: Color3, pants: Color3)
@@ -73,47 +170,8 @@ local function makeNpc(parent, name: string, title: string, cf: CFrame, skin: Co
 		CollectionService:AddTag(propNpc, "Npc")
 		return propNpc, proot
 	end
-	local description = Instance.new("HumanoidDescription")
-	description.HeadColor = skin
-	description.LeftArmColor = shirt
-	description.RightArmColor = shirt
-	description.TorsoColor = shirt
-	description.LeftLegColor = pants
-	description.RightLegColor = pants
-	local ok, model = pcall(function()
-		return Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
-	end)
-	if not ok or not model then
-		ok, model = pcall(function()
-			return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
-		end)
-	end
-	local root
-	if ok and model then
-		model.Name = name
-		model:PivotTo(cf)
-		for _, d in model:GetDescendants() do
-			if d:IsA("BasePart") then
-				d.Anchored = true
-			end
-		end
-		local humanoid = model:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-		end
-		model.Parent = parent
-		root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
-	else
-		-- Запасной вариант: стилизованная фигура из деталей
-		model = Build.Model(parent, name)
-		Build.Part(model, { Size = Vector3.new(2, 2.4, 1.2), CFrame = cf * CFrame.new(0, 0.2, 0), Color = shirt, Material = Enum.Material.Fabric })
-		Build.Ball(model, (cf * CFrame.new(0, 2.1, 0)).Position, 1.6, skin, Enum.Material.SmoothPlastic)
-		root = Build.Part(model, { Size = Vector3.new(2, 2, 1), CFrame = cf * CFrame.new(0, -1.9, 0), Color = pants, Material = Enum.Material.Fabric })
-	end
-	-- Лабораторный халат / знак отличия
-	local badge = Build.Part(model, { Size = Vector3.new(0.5, 0.5, 0.1), CFrame = cf * CFrame.new(0.45, 0.9, -0.62), Color = C.Neon, Material = Enum.Material.Neon, CanCollide = false })
-	Build.Pulse(badge, 2)
-	Build.Label(root, name .. "\n<font size=\"14\">" .. title .. "</font>", Color3.fromRGB(255, 240, 200), 4.2, 7).TextLabel.RichText = true
+	local model, root = makeChibi(parent, name, cf)
+	Build.Label(root, name .. "\n<font size=\"14\">" .. title .. "</font>", Color3.fromRGB(255, 240, 200), 6.4, 7).TextLabel.RichText = true
 	model:SetAttribute("NpcName", name)
 	CollectionService:AddTag(model, "Npc")
 	return model, root
@@ -856,6 +914,28 @@ function LobbyBuilder.Build(parent: Instance)
 	Build.Particles(rushStar, "Sparkle", Color3.fromRGB(255, 230, 150), 8)
 	Build.Label(rushBase, "⭐ ЗВЁЗДНЫЙ ЗАБЕГ", Color3.fromRGB(255, 215, 90), 10, 10)
 	result.Prompts.StarRush = prompt(rushBase, "Старт!", "Собери звёзды за 45 сек", { Action = "StarRush" }, 0, 12)
+
+	-- «Кристальная память»: 4 круглые плиты-кристалла, повтори мелодию ногами
+	local memPos = o + Vector3.new(42, 0, 80)
+	local mem = Build.Model(lobby, "MemoryPads")
+	local memColors = { Color3.fromRGB(255, 90, 120), Color3.fromRGB(90, 170, 255), Color3.fromRGB(110, 230, 140), Color3.fromRGB(255, 210, 80) }
+	local memOffsets = { Vector3.new(-5, 0, -5), Vector3.new(5, 0, -5), Vector3.new(5, 0, 5), Vector3.new(-5, 0, 5) }
+	Build.Pillar(mem, memPos, 0.6, 26, Color3.fromRGB(45, 40, 80), Enum.Material.Marble)
+	result.MemoryPads = {}
+	for i = 1, 4 do
+		local pad = Build.Pillar(mem, memPos + memOffsets[i] + Vector3.new(0, 0.6, 0), 0.5, 7.5, memColors[i], Enum.Material.Glass, { Transparency = 0.25 })
+		pad.Name = "MemoryPad" .. i
+		pad:SetAttribute("PadIndex", i)
+		local gem = Build.Ball(mem, memPos + memOffsets[i] + Vector3.new(0, 1.6, 0), 1.4, memColors[i], Enum.Material.Glass, { CanCollide = false, Transparency = 0.2 })
+		Build.Float(gem, 0.3, 1)
+		result.MemoryPads[i] = { Pad = pad, Gem = gem, Color = memColors[i] }
+	end
+	local memCore = Build.Pillar(mem, memPos + Vector3.new(0, 0.6, 0), 3.5, 2.4, C.Brass, Enum.Material.Metal)
+	local memOrb = Build.Ball(mem, memPos + Vector3.new(0, 5.2, 0), 2, Color3.fromRGB(200, 230, 255), Enum.Material.Neon, { CanCollide = false })
+	Build.Light(memOrb, Color3.fromRGB(200, 230, 255), 12, 1.4)
+	Build.Label(memCore, "🎵 КРИСТАЛЬНАЯ ПАМЯТЬ", Color3.fromRGB(150, 220, 255), 6, 10)
+	result.MemoryOrb = memOrb
+	result.Prompts.Memory = prompt(memCore, "Играть", "Повтори мелодию кристаллов", { Action = "Memory" }, 0, 12)
 
 	-- Информационные панели у спавна
 	infoPanel(lobby, CFrame.new(o + Vector3.new(14, 0, 62)) * CFrame.Angles(0, math.rad(200), 0), "КАК ИГРАТЬ", {

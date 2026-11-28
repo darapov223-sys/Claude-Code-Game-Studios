@@ -426,6 +426,8 @@ function EffectsController.Init()
 			fireworks()
 		elseif name == "LobbyEvent" then
 			EffectsController.Banner("❄️ Аномальный снегопад!", "Лови золотые снежинки по всему залу", T.Gold, 3)
+		elseif name == "Banner" then
+			EffectsController.Banner(params.Title or "", params.Sub, T.Accent, params.Duration or 3)
 		elseif name == "StarRushStart" then
 			rushStart(params)
 		elseif name == "StarRushStar" then
