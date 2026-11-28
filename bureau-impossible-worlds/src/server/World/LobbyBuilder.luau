@@ -422,10 +422,12 @@ local function buildPlaza(parent, o: Vector3)
 	terrainIsland(center, ISLAND_RADIUS, 8)
 	-- Под площадью и домиками — камень без травы, сверху пусто (трава не прорастает сквозь пол)
 	local terrain = workspace.Terrain
-	terrain:FillCylinder(CFrame.new(center - Vector3.new(0, 2, 0)), 4, 97, Enum.Material.Slate)
-	terrain:FillCylinder(CFrame.new(center + Vector3.new(0, 3, 0)), 6, 97, Enum.Material.Air)
-	terrain:FillBlock(CFrame.new(o + Vector3.new(0, -2, 112)), Vector3.new(272, 4, 48), Enum.Material.Slate)
-	terrain:FillBlock(CFrame.new(o + Vector3.new(0, 3, 112)), Vector3.new(272, 6, 48), Enum.Material.Air)
+	-- Воксели террейна — сетка 4 стада: камень кончается на -4, всё выше очищаем,
+	-- иначе камень вылезает над полом площади и закрывает его серым
+	terrain:FillCylinder(CFrame.new(center - Vector3.new(0, 6, 0)), 4, 97, Enum.Material.Slate)
+	terrain:FillCylinder(CFrame.new(center + Vector3.new(0, 4, 0)), 16, 97, Enum.Material.Air)
+	terrain:FillBlock(CFrame.new(o + Vector3.new(0, -6, 112)), Vector3.new(272, 4, 48), Enum.Material.Slate)
+	terrain:FillBlock(CFrame.new(o + Vector3.new(0, 4, 112)), Vector3.new(272, 16, 48), Enum.Material.Air)
 	-- Мощёная площадь с кольцами
 	Build.Part(plaza, { Name = "Floor", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 190, 190), CFrame = CFrame.new(center + Vector3.new(0, -0.45, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(250, 232, 205), Material = Enum.Material.Pavement })
 	for i, rad in { 34, 52, 74, 94 } do
