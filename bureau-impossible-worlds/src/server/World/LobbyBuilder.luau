@@ -177,8 +177,8 @@ local function buildFridge(parent, base: CFrame)
 	doorSeam:Destroy()
 	local core = Build.Part(fridge, { Name = "PortalCore", Size = Vector3.new(W - 1.4, H - 15, 0.3), CFrame = front * CFrame.new(0, 2.1 + (H - 14) / 2 + 0.5, 0.2), Color = Color3.fromRGB(150, 235, 255), Material = Enum.Material.Neon, CanCollide = false })
 	Build.Pulse(core, 1.2)
-	Build.Light(core, Color3.fromRGB(140, 225, 255), 45, 4, true)
-	local spill = Build.Spot(core, Color3.fromRGB(160, 230, 255), 50, 5, 70, Enum.NormalId.Front)
+	Build.Light(core, Color3.fromRGB(140, 225, 255), 40, 2, true)
+	local spill = Build.Spot(core, Color3.fromRGB(160, 230, 255), 45, 2.5, 70, Enum.NormalId.Front)
 	spill.Shadows = true
 	local blizzard = Build.Particles(core, "Snow", Color3.fromRGB(235, 250, 255), 45)
 	blizzard.EmissionDirection = Enum.NormalId.Front
@@ -420,6 +420,12 @@ local function buildPlaza(parent, o: Vector3)
 	local center = o + PLAZA_CENTER
 	local r = rng(2024)
 	terrainIsland(center, ISLAND_RADIUS, 8)
+	-- Под площадью и домиками — камень без травы, сверху пусто (трава не прорастает сквозь пол)
+	local terrain = workspace.Terrain
+	terrain:FillCylinder(CFrame.new(center - Vector3.new(0, 2, 0)), 4, 97, Enum.Material.Slate)
+	terrain:FillCylinder(CFrame.new(center + Vector3.new(0, 3, 0)), 6, 97, Enum.Material.Air)
+	terrain:FillBlock(CFrame.new(o + Vector3.new(0, -2, 112)), Vector3.new(272, 4, 48), Enum.Material.Slate)
+	terrain:FillBlock(CFrame.new(o + Vector3.new(0, 3, 112)), Vector3.new(272, 6, 48), Enum.Material.Air)
 	-- Мощёная площадь с кольцами
 	Build.Part(plaza, { Name = "Floor", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 190, 190), CFrame = CFrame.new(center + Vector3.new(0, -0.45, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(215, 200, 180), Material = Enum.Material.Cobblestone })
 	for i, rad in { 34, 52, 74, 94 } do
@@ -721,12 +727,14 @@ function LobbyBuilder.Build(parent: Instance)
 		local x = -105 + (i - 1) * 30
 		local plotCf = CFrame.new(o + Vector3.new(x, 0, 112))
 		local plot = Build.Model(plotsFolder, "Plot" .. i)
-		Build.Part(plot, { Name = "Floor", Size = Vector3.new(26, 0.6, 22), CFrame = plotCf * CFrame.new(0, 0.3, 0), Color = Color3.fromRGB(70, 80, 120), Material = Enum.Material.WoodPlanks })
-		Build.Part(plot, { Size = Vector3.new(26, 12, 1), CFrame = plotCf * CFrame.new(0, 6, 11), Color = C.Wall:Lerp(Color3.new(1, 1, 1), 0.06), Material = Enum.Material.Plaster })
+		Build.Part(plot, { Name = "Floor", Size = Vector3.new(26, 0.6, 22), CFrame = plotCf * CFrame.new(0, 0.3, 0), Color = Color3.fromRGB(190, 150, 110), Material = Enum.Material.WoodPlanks })
+		local pastel = ({ Color3.fromRGB(255, 200, 225), Color3.fromRGB(190, 225, 255), Color3.fromRGB(200, 245, 210), Color3.fromRGB(255, 235, 180) })[(i - 1) % 4 + 1]
+		Build.Part(plot, { Size = Vector3.new(26, 8, 1), CFrame = plotCf * CFrame.new(0, 4, 11), Color = pastel, Material = Enum.Material.SmoothPlastic })
+		Build.Wedge(plot, { Size = Vector3.new(27, 3, 3), CFrame = plotCf * CFrame.new(0, 9.5, 10) * CFrame.Angles(0, math.rad(180), 0), Color = Color3.fromRGB(110, 100, 210), Material = Enum.Material.Slate })
 		if i < count then
 			Build.Part(plot, { Size = Vector3.new(1, 8, 22), CFrame = plotCf * CFrame.new(14.5, 4, 0), Color = C.Brass, Material = Enum.Material.Metal, Transparency = 0.2 })
 		end
-		local sign = Build.Part(plot, { Name = "Sign", Size = Vector3.new(10, 2.5, 0.4), CFrame = plotCf * CFrame.new(0, 10, 10.3) * CFrame.Angles(0, math.rad(180), 0), Color = C.Dark, Material = Enum.Material.Metal })
+		local sign = Build.Part(plot, { Name = "Sign", Size = Vector3.new(10, 2.5, 0.4), CFrame = plotCf * CFrame.new(0, 6, 10.3) * CFrame.Angles(0, math.rad(180), 0), Color = C.Dark, Material = Enum.Material.Metal })
 		local signGui = Instance.new("SurfaceGui")
 		signGui.Face = Enum.NormalId.Front
 		signGui.LightInfluence = 0
