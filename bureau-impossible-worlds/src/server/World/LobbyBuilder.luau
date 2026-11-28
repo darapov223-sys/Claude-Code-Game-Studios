@@ -430,8 +430,22 @@ local function buildPlaza(parent, o: Vector3)
 	terrain:FillBlock(CFrame.new(o + Vector3.new(0, 4, 112)), Vector3.new(272, 16, 48), Enum.Material.Air)
 	-- Мощёная площадь с кольцами
 	Build.Part(plaza, { Name = "Floor", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 190, 190), CFrame = CFrame.new(center + Vector3.new(0, -0.45, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(250, 232, 205), Material = Enum.Material.Pavement })
-	for i, rad in { 34, 52, 74, 94 } do
-		Build.Part(plaza, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, rad * 2, rad * 2), CFrame = CFrame.new(o + Vector3.new(0, 0.06 + 0.02 * i, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = i % 2 == 0 and Color3.fromRGB(110, 230, 255) or Color3.fromRGB(255, 205, 110), Material = i % 2 == 0 and Enum.Material.Neon or Enum.Material.Metal, CanCollide = false, Transparency = i % 2 == 0 and 0.55 or 0 })
+	-- Узорные кольца: тонкие полоски по кругу (сплошные диски заливали весь пол светом)
+	for i, rad in { 34, 52, 74, 92 } do
+		local neon = i % 2 == 0
+		local count = math.ceil(2 * math.pi * rad / 4)
+		local len = 2 * math.pi * rad / count + 0.25
+		for k = 1, count do
+			local a = k / count * math.pi * 2
+			Build.Part(plaza, {
+				Size = Vector3.new(len, 0.1, neon and 0.8 or 1.4),
+				CFrame = CFrame.new(center + Vector3.new(math.cos(a) * rad, 0.07, math.sin(a) * rad)) * CFrame.Angles(0, -a + math.pi / 2, 0),
+				Color = neon and Color3.fromRGB(110, 230, 255) or Color3.fromRGB(255, 200, 120),
+				Material = neon and Enum.Material.Neon or Enum.Material.SmoothPlastic,
+				CanCollide = false,
+				CastShadow = false,
+			})
+		end
 	end
 	-- Дорожка к домикам игроков
 	Build.Part(plaza, { Size = Vector3.new(14, 0.4, 60), CFrame = CFrame.new(o + Vector3.new(0, -0.2, 110)), Color = Color3.fromRGB(205, 190, 170), Material = Enum.Material.Cobblestone })
