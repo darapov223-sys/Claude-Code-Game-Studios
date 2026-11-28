@@ -131,18 +131,50 @@ function CreatureModel.Build(petId: string, def, colors, scale: number?): Model
 		if shape.Ears then
 			for _, side in { -1, 1 } do
 				local suffix = side < 0 and "_L" or "_R"
-				makePart(model, "Ear" .. suffix, Vector3.new(0.4, 0.9, 0.3) * s, secondary, Enum.Material.SmoothPlastic, CFrame.new(side * 0.45 * s, 0.9 * s, 0) * CFrame.Angles(0, 0, -side * 0.35), root, Vector3.new(1, 1, 1))
-				makePart(model, "EarTip" .. suffix, Vector3.new(0.22, 0.3, 0.2) * s, glow, Enum.Material.Neon, CFrame.new(side * 0.6 * s, 1.3 * s, 0) * CFrame.Angles(0, 0, -side * 0.35), root, Vector3.new(1, 1, 1))
+				if petId == "Kreemi" then
+					-- у Крими ушки торчат в стороны, чтобы не закрывать рожки
+					makePart(model, "Ear" .. suffix, Vector3.new(0.38, 0.8, 0.28) * s, secondary, Enum.Material.SmoothPlastic, CFrame.new(side * 0.78 * s, 0.5 * s, 0) * CFrame.Angles(0, 0, -side * 1.15), root, Vector3.new(1, 1, 1))
+					makePart(model, "EarTip" .. suffix, Vector3.new(0.2, 0.26, 0.18) * s, glow, Enum.Material.Neon, CFrame.new(side * 1.1 * s, 0.66 * s, 0) * CFrame.Angles(0, 0, -side * 1.15), root, Vector3.new(1, 1, 1))
+				else
+					makePart(model, "Ear" .. suffix, Vector3.new(0.4, 0.9, 0.3) * s, secondary, Enum.Material.SmoothPlastic, CFrame.new(side * 0.45 * s, 0.9 * s, 0) * CFrame.Angles(0, 0, -side * 0.35), root, Vector3.new(1, 1, 1))
+					makePart(model, "EarTip" .. suffix, Vector3.new(0.22, 0.3, 0.2) * s, glow, Enum.Material.Neon, CFrame.new(side * 0.6 * s, 1.3 * s, 0) * CFrame.Angles(0, 0, -side * 0.35), root, Vector3.new(1, 1, 1))
+				end
 			end
 		end
 		if shape.Tail then
 			makePart(model, "Tail", Vector3.new(0.45, 0.45, 0.9) * s, secondary, Enum.Material.SmoothPlastic, CFrame.new(0, -0.1 * s, 0.85 * s) * CFrame.Angles(0.5, 0, 0), root, Vector3.new(1, 1, 1))
 			makePart(model, "TailTip", Vector3.one * 0.38 * s, glow, Enum.Material.Neon, CFrame.new(0, 0.18 * s, 1.25 * s), root, Vector3.new(1, 1, 1))
 		end
-		-- Энергетическая антенна — фирменный силуэт Крими
+		-- Крими: густой мех и кристальные рожки — фирменный силуэт
 		if petId == "Kreemi" then
-			makePart(model, "Antenna", Vector3.new(0.12, 0.6, 0.12) * s, secondary, Enum.Material.SmoothPlastic, CFrame.new(0, 1.0 * s, -0.1 * s) * CFrame.Angles(-0.3, 0, 0), root, Vector3.new(1, 1, 1))
-			makePart(model, "AntennaOrb", Vector3.one * 0.32 * s, glow, Enum.Material.Neon, CFrame.new(0, 1.35 * s, -0.22 * s), root, Vector3.new(1, 1, 1))
+			local light = primary:Lerp(Color3.new(1, 1, 1), 0.35)
+			local n = 0
+			for ring, ringInfo in { { 0.45, 9 }, { 0.05, 11 }, { -0.4, 9 } } do
+				local y, count = ringInfo[1], ringInfo[2]
+				local r = math.sqrt(math.max(0, 0.78 ^ 2 - y * y))
+				for k = 1, count do
+					local a = (k + ring * 0.5) / count * math.pi * 2
+					n += 1
+					-- спереди мех реже, чтобы не закрывать мордочку
+					if not (math.sin(a) < -0.6 and y > -0.2) then
+						makePart(model, "Fluff_" .. (n + 10), Vector3.one * 0.5 * s, n % 2 == 0 and light or primary, Enum.Material.Fabric, CFrame.new(math.cos(a) * r * s, y * s, math.sin(a) * r * s), root, Vector3.new(1, 1, 1))
+					end
+				end
+			end
+			for _, side in { -1, 1 } do
+				local suffix = side < 0 and "_L" or "_R"
+				local main = makePart(model, "Horn" .. suffix, Vector3.new(0.17, 0.8, 0.17) * s, glow, Enum.Material.Glass, CFrame.new(side * 0.25 * s, 1.05 * s, 0.05 * s) * CFrame.Angles(0, 0, -side * 0.35), root, nil)
+				local inner = makePart(model, "HornTineIn" .. suffix, Vector3.new(0.11, 0.36, 0.11) * s, glow, Enum.Material.Glass, CFrame.new(side * 0.25 * s, 1.42 * s, 0.05 * s) * CFrame.Angles(0, 0, side * 0.35), root, nil)
+				local outer = makePart(model, "HornTineOut" .. suffix, Vector3.new(0.1, 0.32, 0.1) * s, glow, Enum.Material.Glass, CFrame.new(side * 0.42 * s, 1.29 * s, 0.05 * s) * CFrame.Angles(0, 0, -side * 1.0), root, nil)
+				for _, part in { main, inner, outer } do
+					part.Transparency = 0.1
+					part.Reflectance = 0.2
+				end
+				makePart(model, "HornTip" .. suffix, Vector3.one * 0.2 * s, glow, Enum.Material.Neon, CFrame.new(side * 0.39 * s, 1.43 * s, 0.05 * s), root, Vector3.new(1, 1, 1))
+				makePart(model, "HornTipIn" .. suffix, Vector3.one * 0.15 * s, glow, Enum.Material.Neon, CFrame.new(side * 0.19 * s, 1.59 * s, 0.05 * s), root, Vector3.new(1, 1, 1))
+				-- лапки
+				makePart(model, "Foot" .. suffix, Vector3.new(0.42, 0.25, 0.5) * s, secondary, Enum.Material.SmoothPlastic, CFrame.new(side * 0.35 * s, -0.75 * s, -0.15 * s), root, Vector3.new(1, 1, 1))
+			end
 		end
 	elseif shape.Body == "Crystal" then
 		local material = shape.Metal and Enum.Material.Metal or Enum.Material.Glass
@@ -216,7 +248,7 @@ function CreatureModel.Recolor(model: Model, def, colors)
 				part.Color = (name == "Fluff_2" or name == "Fluff_4") and colors.Primary:Lerp(Color3.new(1, 1, 1), 0.35) or colors.Primary
 			elseif string.find(name, "Tip") or name == "Core" or name == "AntennaOrb" or string.find(name, "^Horn") or string.find(name, "^Wing") then
 				part.Color = colors.Glow
-			elseif string.find(name, "^Ear") or name == "Belly" or name == "Antenna" then
+			elseif string.find(name, "^Ear") or string.find(name, "^Foot") or name == "Belly" or name == "Antenna" then
 				part.Color = colors.Secondary
 			end
 		elseif part:IsA("PointLight") then
