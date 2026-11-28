@@ -250,7 +250,7 @@ end
 local function renderInventory(content)
 	local d = State.Data
 	Kit.List(content, 10)
-	header(content, "🪙 " .. d.Coins .. " Research Coins     💎 " .. d.Crystals .. " Energy Crystals", 1)
+	header(content, "🪙 " .. d.Coins .. " монет     💎 " .. d.Crystals .. " кристаллов", 1)
 	local grid = Kit.Make("Frame", content, { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 2 })
 	Kit.Grid(grid, Vector2.new(220, 120), 10)
 	local any = false

@@ -6,8 +6,8 @@
 local Items = {}
 
 Items.Currencies = {
-	Coins = { Name = "Research Coins", Short = "Монеты", Color = Color3.fromRGB(255, 210, 90) },
-	Crystals = { Name = "Energy Crystals", Short = "Кристаллы энергии", Color = Color3.fromRGB(120, 230, 255) },
+	Coins = { Name = "Монеты исследователя", Short = "Монеты", Color = Color3.fromRGB(255, 210, 90) },
+	Crystals = { Name = "Кристаллы энергии", Short = "Кристаллы энергии", Color = Color3.fromRGB(120, 230, 255) },
 }
 
 -- Ресурсы, которые собираются в мире
