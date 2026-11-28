@@ -197,8 +197,22 @@ local function resourceNode(world, parent, itemId: string, pos: Vector3, hardnes
 		main = Build.Ball(model, pos + Vector3.new(0, 2.1, 0), 1, info[1], Enum.Material.Neon, { CanCollide = false })
 		plant.Parent = model
 	else
-		local _, crystal = crystalCluster(model, pos, hardness >= 2 and 1.1 or 0.7, hardness >= 2 and C.CrystalPink or info[1], itemId == "GlowCrystal")
-		main = crystal
+		-- Сначала красивая готовая модель кристалла, иначе кристаллы из деталей
+		local seed = math.floor(math.abs(pos.X * 5 + pos.Z * 11))
+		local prop = Build.Prop(model, itemId == "GlowCrystal" and "Crystal" or "IceCrystal", pos, (hardness >= 2 and 5 or 3.6), seed + 1, seed * 0.7)
+		if prop then
+			main = prop:FindFirstChildWhichIsA("BasePart", true)
+			if main then
+				Build.Particles(main, "Sparkle", hardness >= 2 and C.CrystalPink or info[1], 4)
+				if itemId == "GlowCrystal" then
+					Build.Light(main, info[1], 10, 1.2)
+				end
+			end
+		end
+		if not main then
+			local _, crystal = crystalCluster(model, pos, hardness >= 2 and 1.1 or 0.7, hardness >= 2 and C.CrystalPink or info[1], itemId == "GlowCrystal")
+			main = crystal
+		end
 	end
 	local promptPart = Build.Part(model, { Name = "PromptPart", Size = Vector3.new(2, 2, 2), CFrame = CFrame.new(pos + Vector3.new(0, 1.5, 0)), Transparency = 1, CanCollide = false })
 	local prompt = Build.Prompt(promptPart, "Добыть", (hardness >= 2 and "Прочный " or "") .. (itemId == "IceBerry" and "Ледяные ягоды" or itemId == "FrostBloom" and "Морозоцвет" or itemId == "GlowCrystal" and "Светящийся кристалл" or "Снежный осколок"), 1.2, 9)

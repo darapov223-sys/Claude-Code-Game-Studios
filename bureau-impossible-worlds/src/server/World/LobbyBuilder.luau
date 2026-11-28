@@ -52,7 +52,27 @@ end
 ---------------------------------------------------------------------------
 -- NPC сотрудники Бюро: настоящие R15-аватары из HumanoidDescription
 ---------------------------------------------------------------------------
+-- Номер готовой модели персонажа в Assets.Props/Npc для каждого NPC
+local NPC_MODEL = { ["Доктор Нора"] = 1, ["Люми"] = 2, ["Механик Болт"] = 3 }
+
 local function makeNpc(parent, name: string, title: string, cf: CFrame, skin: Color3, shirt: Color3, pants: Color3)
+	-- Сначала красивая готовая модель персонажа (если загружена в Assets.Props/Npc)
+	local _, yaw, _ = cf:ToEulerAnglesYXZ()
+	local propNpc = Build.Prop(parent, "Npc", cf.Position - Vector3.new(0, 3, 0), 5.6, NPC_MODEL[name] or 1, yaw)
+	if propNpc then
+		propNpc.Name = name
+		for _, d in propNpc:GetDescendants() do
+			if d:IsA("Humanoid") then
+				d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			end
+		end
+		local head = propNpc:FindFirstChild("Head", true)
+		local proot = propNpc:FindFirstChild("HumanoidRootPart", true) or propNpc.PrimaryPart or propNpc:FindFirstChildWhichIsA("BasePart", true)
+		Build.Label(head or proot, name .. "\n<font size=\"14\">" .. title .. "</font>", Color3.fromRGB(255, 240, 200), head and 2.2 or 4.2, 7).TextLabel.RichText = true
+		propNpc:SetAttribute("NpcName", name)
+		CollectionService:AddTag(propNpc, "Npc")
+		return propNpc, proot
+	end
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = skin
 	description.LeftArmColor = shirt
@@ -697,17 +717,51 @@ function LobbyBuilder.Build(parent: Instance)
 	makeNpc(shop, "Люми", "Хранительница склада", sBase * CFrame.new(0, 3, 3) * CFrame.Angles(0, math.rad(180), 0), Color3.fromRGB(190, 140, 110), Color3.fromRGB(255, 160, 200), Color3.fromRGB(70, 60, 100))
 	result.Prompts.Shop = prompt(counter, "Открыть", "Магазин", { OpenUI = "Shop" }, 0, 12)
 	local sell = Build.Part(shop, { Size = Vector3.new(4, 3, 4), CFrame = sBase * CFrame.new(-12, 1.5, -1), Color = C.Dark, Material = Enum.Material.DiamondPlate })
+	-- Красивый сундук вместо тёмного ящика
+	if Build.Prop(shop, "Chest", (sBase * CFrame.new(-12, 0, -1)).Position, 3.6, 1, math.rad(-90)) then
+		sell.Transparency = 1
+	end
 	Build.Label(sell, "📦 Сдать находки", C.Ice, 4, 7)
 	result.Prompts.Sell = prompt(sell, "Сдать", "Ресурсы за монеты", { Action = "SellAll" }, 0.5, 10)
 
 	-- Мастерская улучшений (запад)
 	local lab = Build.Model(lobby, "UpgradeLab")
 	local lBase = CFrame.new(o + Vector3.new(-68, 0, 10)) * CFrame.Angles(0, math.rad(90), 0)
-	local bench = Build.Part(lab, { Size = Vector3.new(16, 4, 5), CFrame = lBase * CFrame.new(0, 2, 0), Color = Color3.fromRGB(80, 90, 110), Material = Enum.Material.DiamondPlate })
-	for i, toolColor in { C.Neon, Color3.fromRGB(255, 220, 120), Color3.fromRGB(190, 140, 255), Color3.fromRGB(140, 255, 190) } do
-		local holoTool = Build.Part(lab, { Size = Vector3.new(1.6, 1.6, 1.6), CFrame = lBase * CFrame.new(-6 + (i - 1) * 4, 6, 0), Color = toolColor, Material = Enum.Material.Neon, Transparency = 0.2, CanCollide = false })
-		Build.Float(holoTool, 0.4, 1.2)
-		Build.Light(holoTool, toolColor, 8, 1)
+	-- Верстак: деревянная столешница на металлических ножках
+	local bench = Build.Part(lab, { Size = Vector3.new(16, 0.8, 5), CFrame = lBase * CFrame.new(0, 3.6, 0), Color = C.Wood, Material = Enum.Material.WoodPlanks })
+	Build.Part(lab, { Size = Vector3.new(15, 2.6, 4), CFrame = lBase * CFrame.new(0, 1.9, 0), Color = Color3.fromRGB(70, 80, 110), Material = Enum.Material.Metal })
+	for _, x in { -7, 7 } do
+		Build.Part(lab, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(5.2, 1.2, 1.2), CFrame = lBase * CFrame.new(x, 3.6, 0) * CFrame.Angles(math.rad(90), 0, 0), Color = C.Brass, Material = Enum.Material.Metal })
+	end
+	-- Голограммы четырёх инструментов: сканер, фонарь, экстрактор, компас
+	local function holoBase(i, color)
+		local at = (lBase * CFrame.new(-6 + (i - 1) * 4, 6.4, 0)).Position
+		local ring = Build.Part(lab, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.15, 2.6, 2.6), CFrame = CFrame.new(at - Vector3.new(0, 1.9, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = color, Material = Enum.Material.Neon, Transparency = 0.3, CanCollide = false })
+		Build.Pulse(ring, 1.5)
+		local model = Build.Model(lab, "HoloTool" .. i)
+		return model, at
+	end
+	local colors = { C.Neon, Color3.fromRGB(255, 220, 120), Color3.fromRGB(190, 140, 255), Color3.fromRGB(140, 255, 190) }
+	-- 1. Сканер: ручка + круглый экран
+	local m1, a1 = holoBase(1, colors[1])
+	Build.Part(m1, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 0.4, 0.4), CFrame = CFrame.new(a1 - Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(60, 70, 100), Material = Enum.Material.Metal, CanCollide = false })
+	Build.Part(m1, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.6, 1.6), CFrame = CFrame.new(a1 + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, math.rad(90), 0), Color = colors[1], Material = Enum.Material.Neon, CanCollide = false })
+	-- 2. Фонарь: светящийся шар в оправе
+	local m2, a2 = holoBase(2, colors[2])
+	local bulb = Build.Ball(m2, a2, 1.1, colors[2], Enum.Material.Neon, { CanCollide = false })
+	Build.Part(m2, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 1.3, 1.3), CFrame = CFrame.new(a2 + Vector3.new(0, 0.75, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = C.Brass, Material = Enum.Material.Metal, CanCollide = false })
+	Build.Part(m2, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 1.3, 1.3), CFrame = CFrame.new(a2 - Vector3.new(0, 0.75, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = C.Brass, Material = Enum.Material.Metal, CanCollide = false })
+	Build.Light(bulb, colors[2], 10, 1.2)
+	-- 3. Экстрактор: кристалл в кольце
+	local m3, a3 = holoBase(3, colors[3])
+	Build.Part(m3, { Size = Vector3.new(0.8, 1.8, 0.8), CFrame = CFrame.new(a3) * CFrame.Angles(0, math.rad(45), math.rad(10)), Color = colors[3], Material = Enum.Material.Neon, CanCollide = false })
+	Build.Part(m3, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, 1.9, 1.9), CFrame = CFrame.new(a3) * CFrame.Angles(math.rad(70), 0, 0), Color = C.Brass, Material = Enum.Material.Metal, CanCollide = false })
+	-- 4. Компас: диск со стрелкой
+	local m4, a4 = holoBase(4, colors[4])
+	Build.Part(m4, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.7, 1.7), CFrame = CFrame.new(a4) * CFrame.Angles(0, math.rad(90), 0), Color = C.Brass, Material = Enum.Material.Metal, CanCollide = false })
+	Build.Part(m4, { Size = Vector3.new(0.2, 1.3, 0.1), CFrame = CFrame.new(a4 + Vector3.new(0, 0, -0.2)) * CFrame.Angles(0, 0, math.rad(30)), Color = colors[4], Material = Enum.Material.Neon, CanCollide = false })
+	for i, m in { m1, m2, m3, m4 } do
+		Build.Float(m, 0.35, 0.9 + i * 0.1)
 	end
 	Build.Label(bench, "🔧 МАСТЕРСКАЯ", C.Neon, 8, 9)
 	makeNpc(lab, "Механик Болт", "Инженер инструментов", lBase * CFrame.new(0, 3, 4) * CFrame.Angles(0, math.rad(180), 0), Color3.fromRGB(140, 100, 80), Color3.fromRGB(90, 120, 170), Color3.fromRGB(50, 50, 60))
@@ -755,10 +809,16 @@ function LobbyBuilder.Build(parent: Instance)
 	-- Ежедневные награды: машина подарков
 	local daily = Build.Model(lobby, "DailyMachine")
 	local dPos = o + Vector3.new(-34, 0, 44)
-	local machine = Build.Part(daily, { Size = Vector3.new(6, 8, 5), CFrame = CFrame.new(dPos + Vector3.new(0, 4, 0)), Color = C.Pink, Material = Enum.Material.SmoothPlastic })
+	-- Автомат подарков: круглый корпус, а не розовый куб
+	local machine = Build.Pillar(daily, dPos, 7.5, 5.6, C.Pink, Enum.Material.SmoothPlastic)
+	Build.Pillar(daily, dPos + Vector3.new(0, 7.5, 0), 0.6, 6.4, C.Brass, Enum.Material.Metal)
+	Build.Pillar(daily, dPos, 0.6, 6.4, C.Brass, Enum.Material.Metal)
+	local slot = Build.Part(daily, { Size = Vector3.new(2.2, 1.2, 0.4), CFrame = CFrame.new(dPos + Vector3.new(0, 3, 2.75)), Color = C.Dark, Material = Enum.Material.Metal })
+	Build.Part(daily, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 1.4, 1.4), CFrame = CFrame.new(dPos + Vector3.new(1.8, 5, 2.7)) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(255, 220, 90), Material = Enum.Material.Neon })
+	slot.CanCollide = false
 	local globe = Build.Ball(daily, dPos + Vector3.new(0, 10.5, 0), 6, Color3.fromRGB(200, 240, 255), Enum.Material.Glass, { Transparency = 0.5 })
 	for i = 1, 6 do
-		local gift = Build.Part(daily, { Size = Vector3.one * 1.1, CFrame = CFrame.new(dPos + Vector3.new(math.cos(i) * 1.5, 10 + (i % 3) * 0.6, math.sin(i) * 1.5)), Color = ({ C.Neon, Color3.fromRGB(255, 220, 90), Color3.fromRGB(140, 255, 190) })[i % 3 + 1], Material = Enum.Material.Neon, CanCollide = false })
+		local gift = Build.Ball(daily, dPos + Vector3.new(math.cos(i) * 1.5, 10 + (i % 3) * 0.6, math.sin(i) * 1.5), 1.2, ({ C.Neon, Color3.fromRGB(255, 220, 90), Color3.fromRGB(140, 255, 190) })[i % 3 + 1], Enum.Material.Neon, { CanCollide = false })
 		Build.Float(gift, 0.3, 2)
 	end
 	Build.Light(globe, C.Pink, 14, 1.2)

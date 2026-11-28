@@ -5,6 +5,7 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
 
 local Build = {}
 
@@ -270,6 +271,16 @@ function Build.Prop(parent: Instance, category: string, pos: Vector3, height: nu
 		model:Destroy()
 		return nil
 	end
+	-- Ставим на землю: ищем поверхность под точкой, чтобы модель не висела в воздухе
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = CollectionService:GetTagged("PlacedProp")
+	table.insert(ignore, model)
+	params.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(pos + Vector3.new(0, 12, 0), Vector3.new(0, -40, 0), params)
+	if hit and math.abs(hit.Position.Y - pos.Y) < 14 then
+		pos = Vector3.new(pos.X, hit.Position.Y - math.min(0.6, height * 0.05), pos.Z)
+	end
 	local bottom = Vector3.new((lo.X + hi.X) / 2, lo.Y, (lo.Z + hi.Z) / 2)
 	local spin = CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0) * CFrame.new(-pos)
 	model:PivotTo(spin * CFrame.new(pos - bottom) * model:GetPivot())
@@ -278,6 +289,7 @@ function Build.Prop(parent: Instance, category: string, pos: Vector3, height: nu
 			part.Anchored = true
 		end
 	end
+	CollectionService:AddTag(model, "PlacedProp")
 	model.Parent = parent
 	return model
 end

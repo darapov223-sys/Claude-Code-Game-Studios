@@ -149,8 +149,10 @@ local function setNodeVisible(node, visible: boolean)
 				end
 				d.Transparency = 1
 			end
-		elseif d:IsA("PointLight") then
+		elseif d:IsA("PointLight") or d:IsA("ParticleEmitter") then
 			d.Enabled = visible
+		elseif d:IsA("Decal") or d:IsA("Texture") then
+			d.Transparency = visible and 0 or 1
 		end
 	end
 	node.Prompt.Enabled = visible

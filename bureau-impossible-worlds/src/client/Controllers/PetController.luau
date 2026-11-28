@@ -16,6 +16,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
@@ -120,19 +121,8 @@ local function setup(model: Model)
 			end
 		end
 	end)
-	-- Свой питомец: можно погладить
-	if state.Owner == localPlayer.UserId then
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Погладить"
-		prompt.ObjectText = model:GetAttribute("PetName") or "Питомец"
-		prompt.MaxActivationDistance = 8
-		prompt.RequiresLineOfSight = false
-		prompt.KeyboardKeyCode = Enum.KeyCode.G
-		prompt.Parent = root
-		prompt.Triggered:Connect(function()
-			Net.Get("Pet"):FireServer("Pat")
-		end)
-	end
+	-- Кнопку «Погладить» над своим питомцем не вешаем: он всегда рядом и закрывал
+	-- экран. Погладить можно в окне «Существа» или клавишей G.
 	model.Destroying:Connect(function()
 		pets[model] = nil
 	end)
@@ -271,6 +261,12 @@ function PetController.Init()
 	end)
 	CollectionService:GetInstanceRemovedSignal("Pet"):Connect(function(model)
 		pets[model] = nil
+	end)
+	-- G на клавиатуре — погладить своего питомца (без кнопки на экране)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and input.KeyCode == Enum.KeyCode.G then
+			Net.Get("Pet"):FireServer("Pat")
+		end
 	end)
 	RunService.RenderStepped:Connect(function(dt)
 		local now = os.clock()
