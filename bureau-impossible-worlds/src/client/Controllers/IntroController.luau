@@ -89,9 +89,9 @@ local function playCinematic(markDone: boolean)
 		local front = floor * CFrame.new(0, 0, 6.5)
 		local focus = floor.Position + Vector3.new(0, 13, 0)
 		camera.CameraType = Enum.CameraType.Scriptable
-		camera.CFrame = CFrame.lookAt((floor * CFrame.new(14, 12, 50)).Position, focus)
+		camera.CFrame = CFrame.lookAt((floor * CFrame.new(36, 11, 44)).Position, focus)
 		TweenService:Create(camera, TweenInfo.new(6, Enum.EasingStyle.Sine), {
-			CFrame = CFrame.lookAt((floor * CFrame.new(6, 9, 34)).Position, focus - Vector3.new(0, 2, 0)),
+			CFrame = CFrame.lookAt((floor * CFrame.new(24, 7, 26)).Position, focus - Vector3.new(0, 2, 0)),
 		}):Play()
 		glow = Instance.new("PointLight")
 		glow.Color = Color3.fromRGB(120, 240, 255)
