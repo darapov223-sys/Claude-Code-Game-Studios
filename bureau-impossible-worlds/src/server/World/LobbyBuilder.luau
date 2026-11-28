@@ -36,7 +36,7 @@ local C = {
 	Ice = Color3.fromRGB(150, 225, 255),
 	Neon = Color3.fromRGB(90, 220, 255),
 	Pink = Color3.fromRGB(255, 120, 200),
-	Fridge = Color3.fromRGB(222, 216, 200),
+	Fridge = Color3.fromRGB(170, 222, 212), -- мятный ретро-холодильник
 	Chrome = Color3.fromRGB(215, 220, 228),
 	Dark = Color3.fromRGB(25, 30, 50),
 }
@@ -175,10 +175,25 @@ local function buildFridge(parent, base: CFrame)
 		part.CFrame = swing * part.CFrame
 	end
 	doorSeam:Destroy()
-	local core = Build.Part(fridge, { Name = "PortalCore", Size = Vector3.new(W - 1.4, H - 15, 0.3), CFrame = front * CFrame.new(0, 2.1 + (H - 14) / 2 + 0.5, 0.2), Color = Color3.fromRGB(150, 235, 255), Material = Enum.Material.Neon, CanCollide = false })
+	-- Внутри — тёмная глубина и переливающийся вихрь-портал (ForceField сам анимируется)
+	local doorway = front * CFrame.new(0, 2.1 + (H - 14) / 2 + 0.5, 0)
+	Build.Part(fridge, { Name = "Inside", Size = Vector3.new(W - 1.4, H - 15, 0.3), CFrame = doorway * CFrame.new(0, 0, -0.1), Color = Color3.fromRGB(18, 24, 70), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+	for i, k in { 1, 0.72, 0.46, 0.22 } do
+		Build.Part(fridge, {
+			Name = "Vortex",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.1, (H - 16) * k, (W - 2) * k),
+			CFrame = doorway * CFrame.new(0, 0, 0.05 + i * 0.06) * CFrame.Angles(0, math.rad(90), 0),
+			Color = i % 2 == 1 and Color3.fromRGB(70, 200, 255) or Color3.fromRGB(190, 120, 255),
+			Material = Enum.Material.ForceField,
+			CanCollide = false,
+			CastShadow = false,
+		})
+	end
+	local core = Build.Part(fridge, { Name = "PortalCore", Shape = Enum.PartType.Ball, Size = Vector3.new(2.4, 2.4, 2.4), CFrame = doorway * CFrame.new(0, 0, 0.4), Color = Color3.fromRGB(150, 235, 255), Material = Enum.Material.Neon, CanCollide = false, Transparency = 0.2 })
 	Build.Pulse(core, 1.2)
-	Build.Light(core, Color3.fromRGB(140, 225, 255), 40, 2, true)
-	local spill = Build.Spot(core, Color3.fromRGB(160, 230, 255), 45, 2.5, 70, Enum.NormalId.Front)
+	Build.Light(core, Color3.fromRGB(120, 210, 255), 30, 1.2, true)
+	local spill = Build.Spot(core, Color3.fromRGB(160, 230, 255), 40, 1.4, 70, Enum.NormalId.Front)
 	spill.Shadows = true
 	local blizzard = Build.Particles(core, "Snow", Color3.fromRGB(235, 250, 255), 45)
 	blizzard.EmissionDirection = Enum.NormalId.Front
