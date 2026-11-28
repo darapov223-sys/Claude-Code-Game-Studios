@@ -27,44 +27,7 @@ function Build.Part(parent: Instance, props, className: string?): BasePart
 end
 
 function Build.Wedge(parent: Instance, props): BasePart
-	-- Готовая 3D-модель из ReplicatedStorage.Assets.Props/<category>/<вариант>.
--- Модели кладутся туда в Studio (Creator Store, без скриптов). Если папки нет —
--- возвращает nil, и вызывающий код строит запасной вариант из деталей.
--- pos — точка на земле (низ модели), height — нужная высота в стадах.
-function Build.Prop(parent: Instance, category: string, pos: Vector3, height: number, pick: number?, yaw: number?): Model?
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local props = assets and assets:FindFirstChild("Props")
-	local folder = props and props:FindFirstChild(category)
-	if not folder then
-		return nil
-	end
-	local list = {}
-	for _, child in folder:GetChildren() do
-		if child:IsA("Model") then
-			table.insert(list, child)
-		end
-	end
-	if #list == 0 then
-		return nil
-	end
-	local model = list[((pick or 1) - 1) % #list + 1]:Clone()
-	local _, size = model:GetBoundingBox()
-	if size.Y > 0.05 then
-		model:ScaleTo(model:GetScale() * height / size.Y)
-	end
-	local box, newSize = model:GetBoundingBox()
-	local target = CFrame.new(pos + Vector3.new(0, newSize.Y / 2, 0)) * CFrame.Angles(0, yaw or 0, 0)
-	model:PivotTo(target * box:ToObjectSpace(model:GetPivot()))
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.Anchored = true
-		end
-	end
-	model.Parent = parent
-	return model
-end
-
-return Build.Part(parent, props, "WedgePart")
+	return Build.Part(parent, props, "WedgePart")
 end
 
 function Build.Ball(parent: Instance, position: Vector3, diameter: number, color: Color3, material: Enum.Material, extra)
@@ -74,44 +37,7 @@ function Build.Ball(parent: Instance, position: Vector3, diameter: number, color
 			props[k] = v
 		end
 	end
-	-- Готовая 3D-модель из ReplicatedStorage.Assets.Props/<category>/<вариант>.
--- Модели кладутся туда в Studio (Creator Store, без скриптов). Если папки нет —
--- возвращает nil, и вызывающий код строит запасной вариант из деталей.
--- pos — точка на земле (низ модели), height — нужная высота в стадах.
-function Build.Prop(parent: Instance, category: string, pos: Vector3, height: number, pick: number?, yaw: number?): Model?
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local props = assets and assets:FindFirstChild("Props")
-	local folder = props and props:FindFirstChild(category)
-	if not folder then
-		return nil
-	end
-	local list = {}
-	for _, child in folder:GetChildren() do
-		if child:IsA("Model") then
-			table.insert(list, child)
-		end
-	end
-	if #list == 0 then
-		return nil
-	end
-	local model = list[((pick or 1) - 1) % #list + 1]:Clone()
-	local _, size = model:GetBoundingBox()
-	if size.Y > 0.05 then
-		model:ScaleTo(model:GetScale() * height / size.Y)
-	end
-	local box, newSize = model:GetBoundingBox()
-	local target = CFrame.new(pos + Vector3.new(0, newSize.Y / 2, 0)) * CFrame.Angles(0, yaw or 0, 0)
-	model:PivotTo(target * box:ToObjectSpace(model:GetPivot()))
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.Anchored = true
-		end
-	end
-	model.Parent = parent
-	return model
-end
-
-return Build.Part(parent, props)
+	return Build.Part(parent, props)
 end
 
 -- Цилиндр, стоящий вертикально (в Roblox ось цилиндра — X, поэтому поворачиваем)
@@ -128,44 +54,7 @@ function Build.Pillar(parent: Instance, base: Vector3, height: number, diameter:
 			props[k] = v
 		end
 	end
-	-- Готовая 3D-модель из ReplicatedStorage.Assets.Props/<category>/<вариант>.
--- Модели кладутся туда в Studio (Creator Store, без скриптов). Если папки нет —
--- возвращает nil, и вызывающий код строит запасной вариант из деталей.
--- pos — точка на земле (низ модели), height — нужная высота в стадах.
-function Build.Prop(parent: Instance, category: string, pos: Vector3, height: number, pick: number?, yaw: number?): Model?
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local props = assets and assets:FindFirstChild("Props")
-	local folder = props and props:FindFirstChild(category)
-	if not folder then
-		return nil
-	end
-	local list = {}
-	for _, child in folder:GetChildren() do
-		if child:IsA("Model") then
-			table.insert(list, child)
-		end
-	end
-	if #list == 0 then
-		return nil
-	end
-	local model = list[((pick or 1) - 1) % #list + 1]:Clone()
-	local _, size = model:GetBoundingBox()
-	if size.Y > 0.05 then
-		model:ScaleTo(model:GetScale() * height / size.Y)
-	end
-	local box, newSize = model:GetBoundingBox()
-	local target = CFrame.new(pos + Vector3.new(0, newSize.Y / 2, 0)) * CFrame.Angles(0, yaw or 0, 0)
-	model:PivotTo(target * box:ToObjectSpace(model:GetPivot()))
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.Anchored = true
-		end
-	end
-	model.Parent = parent
-	return model
-end
-
-return Build.Part(parent, props)
+	return Build.Part(parent, props)
 end
 
 function Build.Model(parent: Instance, name: string): Model
@@ -357,13 +246,33 @@ function Build.Prop(parent: Instance, category: string, pos: Vector3, height: nu
 		return nil
 	end
 	local model = list[((pick or 1) - 1) % #list + 1]:Clone()
-	local _, size = model:GetBoundingBox()
-	if size.Y > 0.05 then
-		model:ScaleTo(model:GetScale() * height / size.Y)
+	-- Габариты по осям мира: у чужих моделей точка опоры бывает повёрнута,
+	-- поэтому модель не поворачиваем, а только масштабируем и переносим
+	local function bounds()
+		local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") and part.Transparency < 1 then
+				local half = part.Size / 2
+				for _, corner in { Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, -1, -1) } do
+					local w = part.CFrame:PointToWorldSpace(half * corner)
+					lo, hi = lo:Min(w), hi:Max(w)
+				end
+			end
+		end
+		return lo, hi
 	end
-	local box, newSize = model:GetBoundingBox()
-	local target = CFrame.new(pos + Vector3.new(0, newSize.Y / 2, 0)) * CFrame.Angles(0, yaw or 0, 0)
-	model:PivotTo(target * box:ToObjectSpace(model:GetPivot()))
+	local lo, hi = bounds()
+	if hi.Y - lo.Y > 0.05 and hi.Y > lo.Y then
+		model:ScaleTo(model:GetScale() * height / (hi.Y - lo.Y))
+		lo, hi = bounds()
+	end
+	if hi.Y < lo.Y then
+		model:Destroy()
+		return nil
+	end
+	local bottom = Vector3.new((lo.X + hi.X) / 2, lo.Y, (lo.Z + hi.Z) / 2)
+	local spin = CFrame.new(pos) * CFrame.Angles(0, yaw or 0, 0) * CFrame.new(-pos)
+	model:PivotTo(spin * CFrame.new(pos - bottom) * model:GetPivot())
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = true

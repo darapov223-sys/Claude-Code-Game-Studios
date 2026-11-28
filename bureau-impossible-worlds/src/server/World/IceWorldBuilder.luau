@@ -290,6 +290,26 @@ local function buildValley(world, folder, o: Vector3)
 			decoCrystal(valley, surface(p), 0.8 + r:NextNumber() * 0.9, palette[i % #palette + 1], i % 2 == 0)
 		end
 	end
+	-- Снежные ели и светящиеся деревья по краю долины (не на дорожках)
+	local pathAngles = {}
+	for _, target in { "CrystalCave", "IceForest", "FrozenLake" } do
+		local d = Zones.List[target].Offset - Zones.List.FrozenValley.Offset
+		table.insert(pathAngles, math.atan2(d.Z, d.X))
+	end
+	for i = 1, 18 do
+		local a = i / 18 * math.pi * 2 + r:NextNumber(-0.1, 0.1)
+		local clear = true
+		for _, pa in pathAngles do
+			local diff = math.abs((a - pa + math.pi) % (2 * math.pi) - math.pi)
+			if diff < 0.3 then
+				clear = false
+			end
+		end
+		local p = z + Vector3.new(math.cos(a), 0, math.sin(a)) * (100 + r:NextNumber() * 25)
+		if clear and (p - (z + Vector3.new(0, 0, 70))).Magnitude > 30 then
+			forestTree(valley, surface(p), 14 + r:NextNumber() * 10, C.Crystal, i)
+		end
+	end
 	for i = 1, 10 do
 		local a = i / 10 * math.pi * 2
 		local shard = Build.Part(valley, { Size = Vector3.new(3 + r:NextNumber() * 4, 6 + r:NextNumber() * 8, 3 + r:NextNumber() * 4), CFrame = CFrame.new(z + Vector3.new(math.cos(a) * 90, 45 + r:NextNumber() * 30, math.sin(a) * 80)) * CFrame.Angles(r:NextNumber(), r:NextNumber(), r:NextNumber()), Color = palette[i % #palette + 1], Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false })
