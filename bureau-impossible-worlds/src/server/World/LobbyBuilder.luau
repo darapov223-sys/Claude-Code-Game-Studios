@@ -130,11 +130,18 @@ local function buildFridge(parent, base: CFrame)
 	Build.Pulse(doorSeam, 1.6)
 	Build.Light(seam, C.Neon, 26, 3, true)
 	-- Хромированные ручки
+	local doorParts = { door }
 	for _, info in { { freezer, 2.5 }, { door, 5 } } do
 		local d, len = info[1], info[2]
 		local handle = Build.Part(fridge, { Size = Vector3.new(0.7, len, 0.7), CFrame = d.CFrame * CFrame.new(W / 2 - 2, 0, 0.9), Color = C.Chrome, Material = Enum.Material.Metal, Reflectance = 0.4 })
+		if d == door then
+			table.insert(doorParts, handle)
+		end
 		for _, y in { -len / 2 + 0.3, len / 2 - 0.3 } do
-			Build.Part(fridge, { Size = Vector3.new(0.5, 0.5, 0.8), CFrame = handle.CFrame * CFrame.new(0, y, -0.55), Color = C.Chrome, Material = Enum.Material.Metal })
+			local bracket = Build.Part(fridge, { Size = Vector3.new(0.5, 0.5, 0.8), CFrame = handle.CFrame * CFrame.new(0, y, -0.55), Color = C.Chrome, Material = Enum.Material.Metal })
+			if d == door then
+				table.insert(doorParts, bracket)
+			end
 		end
 	end
 	-- Эмблема
@@ -158,8 +165,28 @@ local function buildFridge(parent, base: CFrame)
 	-- Магниты-наклейки (детали "обычного" холодильника)
 	local magnets = { { -5, 3, C.Pink }, { -3, -1, Color3.fromRGB(255, 220, 90) }, { 4, -4, Color3.fromRGB(120, 255, 170) } }
 	for _, m in magnets do
-		Build.Part(fridge, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.4, 1.4), CFrame = door.CFrame * CFrame.new(m[1], m[2], 0.5) * CFrame.Angles(0, math.rad(90), 0), Color = m[3], Material = Enum.Material.SmoothPlastic })
+		local magnet = Build.Part(fridge, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.4, 1.4), CFrame = door.CFrame * CFrame.new(m[1], m[2], 0.5) * CFrame.Angles(0, math.rad(90), 0), Color = m[3], Material = Enum.Material.SmoothPlastic })
+		table.insert(doorParts, magnet)
 	end
+	-- Дверь приоткрыта: изнутри льётся голубой свет и вылетают снежинки
+	local hinge = door.CFrame * CFrame.new(-(W - 0.6) / 2, 0, -0.4)
+	local swing = hinge * CFrame.Angles(0, math.rad(-38), 0) * hinge:Inverse()
+	for _, part in doorParts do
+		part.CFrame = swing * part.CFrame
+	end
+	doorSeam:Destroy()
+	local core = Build.Part(fridge, { Name = "PortalCore", Size = Vector3.new(W - 1.4, H - 15, 0.3), CFrame = front * CFrame.new(0, 2.1 + (H - 14) / 2 + 0.5, 0.2), Color = Color3.fromRGB(150, 235, 255), Material = Enum.Material.Neon, CanCollide = false })
+	Build.Pulse(core, 1.2)
+	Build.Light(core, Color3.fromRGB(140, 225, 255), 45, 4, true)
+	local spill = Build.Spot(core, Color3.fromRGB(160, 230, 255), 50, 5, 70, Enum.NormalId.Front)
+	spill.Shadows = true
+	local blizzard = Build.Particles(core, "Snow", Color3.fromRGB(235, 250, 255), 45)
+	blizzard.EmissionDirection = Enum.NormalId.Front
+	blizzard.Speed = NumberRange.new(6, 12)
+	blizzard.SpreadAngle = Vector2.new(35, 25)
+	blizzard.Acceleration = Vector3.new(0, -2, 0)
+	blizzard.Size = NumberSequence.new(0.45)
+	Build.Particles(core, "Sparkle", Color3.fromRGB(170, 240, 255), 25)
 	-- Ледяные кристаллы, прорастающие из щелей
 	for i = 1, 7 do
 		local angle = (i / 7) * math.pi * 2
@@ -173,61 +200,311 @@ local function buildFridge(parent, base: CFrame)
 end
 
 ---------------------------------------------------------------------------
--- Зал
+-- Площадь Бюро на летающем острове
 ---------------------------------------------------------------------------
-local function buildHall(parent, o: Vector3)
-	local hall = Build.Model(parent, "Hall")
-	-- Пол: тёмный мрамор с латунными кольцами-инкрустациями
-	Build.Part(hall, { Name = "Floor", Size = Vector3.new(260, 2, 260), CFrame = CFrame.new(o + Vector3.new(0, -1, 10)), Color = C.Floor, Material = Enum.Material.Marble })
-	for i, r in { 34, 52, 74 } do
-		Build.Part(hall, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, r * 2, r * 2), CFrame = CFrame.new(o + Vector3.new(0, 0.02 * i, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = i == 2 and C.Neon or C.FloorInlay, Material = i == 2 and Enum.Material.Neon or Enum.Material.Metal, CanCollide = false, Transparency = i == 2 and 0.6 or 0 })
+local PLAZA_CENTER = Vector3.new(0, 0, 10)
+local ISLAND_RADIUS = 150
+
+local function rng(seed: number)
+	return Random.new(seed)
+end
+
+-- Остров из рельефа: трава сверху, каменный "корень" снизу
+local function terrainIsland(top: Vector3, radius: number, depthSteps: number)
+	local terrain = workspace.Terrain
+	terrain:FillCylinder(CFrame.new(top - Vector3.new(0, 3.3, 0)), 6, radius, Enum.Material.Grass)
+	for i = 1, depthSteps do
+		local r = radius * (1 - i / (depthSteps + 1.2))
+		terrain:FillCylinder(CFrame.new(top - Vector3.new(0, 6 + i * radius * 0.09, 0)), radius * 0.1, r, i % 2 == 0 and Enum.Material.Slate or Enum.Material.Rock)
 	end
-	-- Стены с колоннами
-	local wallH = 46
-	local walls = {
-		{ Vector3.new(0, wallH / 2, -120), Vector3.new(260, wallH, 4) },
-		{ Vector3.new(-130, wallH / 2, 10), Vector3.new(4, wallH, 260) },
-		{ Vector3.new(130, wallH / 2, 10), Vector3.new(4, wallH, 260) },
-		{ Vector3.new(0, wallH / 2, 140), Vector3.new(260, wallH, 4) },
-	}
-	for _, w in walls do
-		Build.Part(hall, { Size = w[2], CFrame = CFrame.new(o + w[1]), Color = C.Wall, Material = Enum.Material.Plaster })
-		-- Латунный плинтус и неоновая полоса
-		Build.Part(hall, { Size = Vector3.new(w[2].X + 0.4, 1.2, w[2].Z + 0.4), CFrame = CFrame.new(o + Vector3.new(w[1].X, 0.6, w[1].Z)), Color = C.WallTrim, Material = Enum.Material.Metal })
-		local strip = Build.Part(hall, { Size = Vector3.new(w[2].X + 0.2, 0.4, w[2].Z + 0.2), CFrame = CFrame.new(o + Vector3.new(w[1].X, 14, w[1].Z)), Color = C.Neon, Material = Enum.Material.Neon, CanCollide = false })
-		Build.Pulse(strip, 0.3)
+	terrain:FillBall(top - Vector3.new(0, 6 + depthSteps * radius * 0.1, 0), math.max(radius * 0.12, 3), Enum.Material.Rock)
+end
+
+local function tree(parent, pos: Vector3, style: string, r)
+	local h = 9 + r:NextNumber() * 7
+	local model = Build.Model(parent, "Tree")
+	Build.Pillar(model, pos, h, 1.6 + r:NextNumber() * 0.8, Color3.fromRGB(110, 72, 52), Enum.Material.Wood)
+	local leaf, material = Color3.fromRGB(90, 200, 110), Enum.Material.Grass
+	if style == "Blossom" then
+		leaf = Color3.fromRGB(255, 150, 205)
+	elseif style == "Violet" then
+		leaf = Color3.fromRGB(170, 120, 255)
+	elseif style == "Crystal" then
+		leaf, material = Color3.fromRGB(120, 235, 255), Enum.Material.Neon
 	end
-	-- Колонны с кольцами света
-	for _, x in { -110, -70, 70, 110 } do
-		for _, z in { -95, -30, 40 } do
-			local pos = o + Vector3.new(x, 0, z)
-			Build.Pillar(hall, pos, wallH, 6, C.Wall:Lerp(Color3.new(1, 1, 1), 0.08), Enum.Material.Marble)
-			Build.Pillar(hall, pos, 1.6, 7.5, C.Brass, Enum.Material.Metal)
-			local band = Build.Pillar(hall, pos + Vector3.new(0, 18, 0), 0.6, 6.6, C.Neon, Enum.Material.Neon, { CanCollide = false })
-			Build.Light(band, C.Neon, 16, 0.8)
+	if style == "Crystal" then
+		for i = 1, 5 do
+			local a = i / 5 * math.pi * 2
+			Build.Part(model, { Size = Vector3.new(1.4, 6 + r:NextNumber() * 4, 1.4), CFrame = CFrame.new(pos + Vector3.new(0, h, 0)) * CFrame.Angles(0, a, math.rad(35)) * CFrame.new(0, 3, 0), Color = leaf, Material = material, Transparency = 0.15, CanCollide = false })
+		end
+		Build.Light(model:FindFirstChildWhichIsA("BasePart"), leaf, 16, 1.2)
+	else
+		for i = 1, 4 do
+			local off = Vector3.new(r:NextNumber(-2.5, 2.5), r:NextNumber(-1, 2), r:NextNumber(-2.5, 2.5))
+			Build.Ball(model, pos + Vector3.new(0, h, 0) + off, 6 + r:NextNumber() * 3, leaf:Lerp(Color3.new(1, 1, 1), r:NextNumber() * 0.15), material, { CanCollide = false })
 		end
 	end
-	-- Стеклянный купол-потолок с "звёздами"
-	local roof = Build.Part(hall, { Name = "GlassRoof", Size = Vector3.new(260, 1, 260), CFrame = CFrame.new(o + Vector3.new(0, wallH, 10)), Color = Color3.fromRGB(90, 120, 190), Material = Enum.Material.Glass, Transparency = 0.6 })
-	roof.CastShadow = false
-	for i = 1, 8 do
-		local beam = Build.Part(hall, { Size = Vector3.new(2, 2, 260), CFrame = CFrame.new(o + Vector3.new(-130 + i * 29, wallH - 1, 10)), Color = C.Brass, Material = Enum.Material.Metal })
-		beam.CastShadow = false
+	return model
+end
+
+local function mushroom(parent, pos: Vector3, color: Color3, scale: number)
+	Build.Pillar(parent, pos, 2.2 * scale, 0.8 * scale, Color3.fromRGB(245, 240, 230), Enum.Material.SmoothPlastic, { CanCollide = false })
+	local cap = Build.Ball(parent, pos + Vector3.new(0, 2.2 * scale, 0), 2.6 * scale, color, Enum.Material.Neon, { CanCollide = false })
+	Build.Light(cap, color, 8 * scale, 0.8)
+	Build.Pulse(cap, 0.6)
+end
+
+local function crystalCluster(parent, pos: Vector3, color: Color3, scale: number, r)
+	local first
+	for i = 1, 5 do
+		local a = i / 5 * math.pi * 2 + r:NextNumber()
+		local h = (3 + r:NextNumber() * 4) * scale
+		local part = Build.Part(parent, { Size = Vector3.new(1.3 * scale, h, 1.3 * scale), CFrame = CFrame.new(pos) * CFrame.Angles(0, a, math.rad(i == 1 and 0 or 25)) * CFrame.new(0, h / 2, 0), Color = color, Material = Enum.Material.Neon, Transparency = 0.1, CanCollide = false })
+		first = first or part
 	end
-	-- Подвесные лампы
-	for _, p in { Vector3.new(-40, 30, 30), Vector3.new(40, 30, 30), Vector3.new(-40, 30, -40), Vector3.new(40, 30, -40), Vector3.new(0, 34, 60) } do
-		Build.Part(hall, { Size = Vector3.new(0.3, wallH - p.Y, 0.3), CFrame = CFrame.new(o + p + Vector3.new(0, (wallH - p.Y) / 2, 0)), Color = C.Dark, Material = Enum.Material.Metal, CanCollide = false })
-		local lamp = Build.Ball(hall, o + p, 3, Color3.fromRGB(255, 225, 170), Enum.Material.Neon, { CanCollide = false })
-		Build.Light(lamp, Color3.fromRGB(255, 215, 160), 40, 1.6, true)
+	Build.Light(first, color, 14 * scale, 1.5)
+	return first
+end
+
+local function waterfall(parent, top: Vector3, height: number)
+	local fall = Build.Part(parent, { Size = Vector3.new(5, height, 1), CFrame = CFrame.new(top - Vector3.new(0, height / 2, 0)), Color = Color3.fromRGB(130, 210, 255), Material = Enum.Material.Glass, Transparency = 0.35, CanCollide = false })
+	Build.Pulse(fall, 2)
+	local base = Build.Part(parent, { Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(top - Vector3.new(0, height, 0)), Transparency = 1, CanCollide = false })
+	Build.Particles(base, "Mist", Color3.fromRGB(210, 240, 255), 4)
+	Build.Particles(fall, "Sparkle", Color3.fromRGB(200, 240, 255), 8)
+end
+
+-- Маленький летающий остров с деревьями, кристаллами и водопадом
+local function floatingIsland(parent, top: Vector3, radius: number, seed: number)
+	local r = rng(seed)
+	local folder = Build.Folder(parent, "FloatingIsland")
+	terrainIsland(top, radius, 4)
+	local styles = { "Green", "Blossom", "Violet", "Crystal" }
+	for i = 1, math.max(1, math.floor(radius / 9)) do
+		local a = r:NextNumber() * math.pi * 2
+		local d = r:NextNumber() * radius * 0.6
+		tree(folder, top + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d), styles[r:NextInteger(1, #styles)], r)
 	end
-	-- Трубы с текущей энергией вдоль северной стены
-	for i = 0, 3 do
-		local pipe = Build.Part(hall, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(240, 2.4, 2.4), CFrame = CFrame.new(o + Vector3.new(0, 22 + i * 4, -117)), Color = C.Brass, Material = Enum.Material.Metal })
-		pipe.CastShadow = false
-		local energy = Build.Part(hall, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(240, 0.6, 0.6), CFrame = CFrame.new(o + Vector3.new(0, 22 + i * 4, -115.6)), Color = i % 2 == 0 and C.Neon or C.Pink, Material = Enum.Material.Neon, CanCollide = false })
-		Build.Pulse(energy, 1 + i * 0.3)
+	local colors = { Color3.fromRGB(190, 120, 255), Color3.fromRGB(110, 230, 255), Color3.fromRGB(255, 200, 90) }
+	for i = 1, 2 do
+		local a = r:NextNumber() * math.pi * 2
+		crystalCluster(folder, top + Vector3.new(math.cos(a) * radius * 0.5, 0, math.sin(a) * radius * 0.5), colors[r:NextInteger(1, #colors)], 1 + r:NextNumber(), r)
 	end
-	return hall
+	if seed % 2 == 0 then
+		local a = r:NextNumber() * math.pi * 2
+		waterfall(folder, top + Vector3.new(math.cos(a) * (radius - 1), -1, math.sin(a) * (radius - 1)), 40 + radius)
+	end
+	Build.Float(folder, 0, 0) -- метка для будущих анимаций; острова стоят на месте
+	return folder
+end
+
+-- Мост из досок с неоновыми перилами
+local function bridge(parent, from: Vector3, to: Vector3)
+	local folder = Build.Folder(parent, "Bridge")
+	local flat = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+	local count = math.floor(flat.Magnitude / 2.2)
+	for i = 0, count do
+		local t = i / count
+		local p = from:Lerp(to, t) - Vector3.new(0, math.sin(t * math.pi) * 3, 0)
+		local cf = CFrame.lookAt(p, p + flat)
+		Build.Part(folder, { Size = Vector3.new(7, 0.6, 2), CFrame = cf * CFrame.Angles(0, 0, math.rad((i % 3 - 1) * 1.5)), Color = Color3.fromRGB(150, 100, 65), Material = Enum.Material.WoodPlanks })
+		if i % 3 == 0 then
+			for _, x in { -3.4, 3.4 } do
+				local post = Build.Part(folder, { Size = Vector3.new(0.5, 3, 0.5), CFrame = cf * CFrame.new(x, 1.5, 0), Color = Color3.fromRGB(110, 75, 50), Material = Enum.Material.Wood })
+				local bulb = Build.Ball(folder, (cf * CFrame.new(x, 3.2, 0)).Position, 0.7, Color3.fromRGB(150, 230, 255), Enum.Material.Neon, { CanCollide = false })
+				if i % 6 == 0 then
+					Build.Light(bulb, Color3.fromRGB(150, 230, 255), 10, 1)
+				end
+				post.CanCollide = true
+			end
+		end
+	end
+	-- Невидимые бортики, чтобы не упасть с моста
+	local mid = (from + to) / 2
+	for _, x in { -3.6, 3.6 } do
+		Build.Part(folder, { Size = Vector3.new(0.5, 6, flat.Magnitude), CFrame = CFrame.lookAt(mid, mid + flat) * CFrame.new(x, 1, 0), Transparency = 1 })
+	end
+	return folder
+end
+
+-- Арка-портал в будущий мир (пока закрыта)
+local function portalArch(parent, pos: Vector3, title: string, color: Color3)
+	local model = Build.Model(parent, "FuturePortal")
+	local cf = CFrame.lookAt(pos, Vector3.new(PLAZA_CENTER.X, pos.Y, PLAZA_CENTER.Z))
+	for _, x in { -6, 6 } do
+		Build.Part(model, { Size = Vector3.new(3, 18, 3), CFrame = cf * CFrame.new(x, 9, 0), Color = Color3.fromRGB(120, 110, 150), Material = Enum.Material.Cobblestone })
+		local gem = Build.Part(model, { Size = Vector3.new(1.4, 1.4, 1.4), CFrame = cf * CFrame.new(x, 12, -1.6) * CFrame.Angles(0, 0, math.rad(45)), Color = color, Material = Enum.Material.Neon })
+		Build.Pulse(gem, 1)
+	end
+	Build.Part(model, { Size = Vector3.new(16, 3, 3.4), CFrame = cf * CFrame.new(0, 19, 0), Color = Color3.fromRGB(120, 110, 150), Material = Enum.Material.Cobblestone })
+	Build.Wedge(model, { Size = Vector3.new(3.4, 3, 6), CFrame = cf * CFrame.new(-5, 22, 0) * CFrame.Angles(0, math.rad(90), 0), Color = color:Lerp(Color3.new(0, 0, 0), 0.3), Material = Enum.Material.Slate })
+	Build.Wedge(model, { Size = Vector3.new(3.4, 3, 6), CFrame = cf * CFrame.new(5, 22, 0) * CFrame.Angles(0, math.rad(-90), 0), Color = color:Lerp(Color3.new(0, 0, 0), 0.3), Material = Enum.Material.Slate })
+	local swirl = Build.Part(model, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 13, 13), CFrame = cf * CFrame.new(0, 9.5, 0) * CFrame.Angles(0, math.rad(90), 0), Color = color, Material = Enum.Material.Neon, Transparency = 0.45, CanCollide = true })
+	Build.Pulse(swirl, 0.8)
+	Build.Light(swirl, color, 22, 2)
+	Build.Particles(swirl, "Sparkle", color, 10)
+	Build.Label(swirl, "🔒 " .. title .. "\n<font size=\"16\">Скоро открытие</font>", color:Lerp(Color3.new(1, 1, 1), 0.4), 12, 12).TextLabel.RichText = true
+	return model
+end
+
+-- Главное здание Бюро с башней и вращающимся "аномальным компасом"
+local function bureauBuilding(parent, pos: Vector3)
+	local model = Build.Model(parent, "BureauBuilding")
+	local cf = CFrame.new(pos)
+	local wall = Color3.fromRGB(236, 226, 250)
+	local roof = Color3.fromRGB(95, 90, 200)
+	local trim = Color3.fromRGB(255, 205, 110)
+	Build.Part(model, { Size = Vector3.new(84, 26, 24), CFrame = cf * CFrame.new(0, 13, 0), Color = wall, Material = Enum.Material.SmoothPlastic })
+	Build.Part(model, { Size = Vector3.new(86, 1.4, 26), CFrame = cf * CFrame.new(0, 26.7, 0), Color = trim, Material = Enum.Material.Metal })
+	Build.Wedge(model, { Size = Vector3.new(86, 10, 13), CFrame = cf * CFrame.new(0, 32.4, 6.5), Color = roof, Material = Enum.Material.Slate })
+	Build.Wedge(model, { Size = Vector3.new(86, 10, 13), CFrame = cf * CFrame.new(0, 32.4, -6.5) * CFrame.Angles(0, math.rad(180), 0), Color = roof, Material = Enum.Material.Slate })
+	-- Окна с тёплым светом
+	for _, x in { -32, -22, -12, 12, 22, 32 } do
+		for _, y in { 8, 18 } do
+			local win = Build.Part(model, { Size = Vector3.new(5, 6, 0.4), CFrame = cf * CFrame.new(x, y, 12.1), Color = Color3.fromRGB(255, 215, 130), Material = Enum.Material.Neon })
+			Build.Part(model, { Size = Vector3.new(6, 0.6, 1), CFrame = win.CFrame * CFrame.new(0, -3.3, 0.3), Color = trim, Material = Enum.Material.Metal })
+		end
+	end
+	-- Большая арка входа
+	local door = Build.Part(model, { Size = Vector3.new(12, 16, 0.4), CFrame = cf * CFrame.new(0, 8, 12.2), Color = Color3.fromRGB(90, 220, 255), Material = Enum.Material.Neon, Transparency = 0.2 })
+	Build.Light(door, Color3.fromRGB(90, 220, 255), 30, 2)
+	Build.Part(model, { Size = Vector3.new(15, 2, 1.4), CFrame = cf * CFrame.new(0, 16.6, 12.4), Color = trim, Material = Enum.Material.Metal })
+	-- Вывеска
+	local sign = Build.Part(model, { Size = Vector3.new(44, 5, 0.6), CFrame = cf * CFrame.new(0, 23, 12.5), Color = Color3.fromRGB(40, 40, 90), Material = Enum.Material.SmoothPlastic })
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.LightInfluence = 0
+	gui.Brightness = 2
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.BuilderSansExtraBold
+	text.TextScaled = true
+	text.TextColor3 = Color3.fromRGB(140, 235, 255)
+	text.TextStrokeTransparency = 0.3
+	text.Text = "✦ БЮРО НЕВОЗМОЖНЫХ НАХОДОК ✦"
+	text.Parent = gui
+	gui.Parent = sign
+	-- Башня с куполом
+	Build.Pillar(model, pos + Vector3.new(0, 0, -4), 58, 18, wall, Enum.Material.SmoothPlastic)
+	Build.Pillar(model, pos + Vector3.new(0, 58, -4), 2, 20, trim, Enum.Material.Metal)
+	local dome = Build.Ball(model, pos + Vector3.new(0, 62, -4), 16, Color3.fromRGB(120, 220, 255), Enum.Material.Glass, { Transparency = 0.25 })
+	Build.Light(dome, Color3.fromRGB(120, 220, 255), 40, 2)
+	-- Аномальный компас: кольца, вращающиеся над башней
+	local compass = Build.Model(model, "AnomalyCompass")
+	for i, size in { 26, 20, 14 } do
+		local ring = Build.Part(compass, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, size, size), CFrame = CFrame.new(pos + Vector3.new(0, 80, -4)) * CFrame.Angles(math.rad(i * 35), math.rad(i * 50), math.rad(90)), Color = ({ Color3.fromRGB(110, 230, 255), Color3.fromRGB(200, 130, 255), Color3.fromRGB(255, 210, 110) })[i], Material = Enum.Material.Neon, Transparency = 0.35, CanCollide = false })
+		ring.CastShadow = false
+	end
+	local core = Build.Ball(compass, pos + Vector3.new(0, 80, -4), 4, Color3.fromRGB(255, 255, 255), Enum.Material.Neon, { CanCollide = false })
+	Build.Light(core, Color3.fromRGB(200, 240, 255), 60, 3)
+	Build.Particles(core, "Sparkle", Color3.fromRGB(200, 240, 255), 20)
+	Build.Float(compass, 1.5, 0.35)
+	-- Флажки на крыше
+	for _, x in { -40, 40 } do
+		Build.Part(model, { Size = Vector3.new(0.4, 10, 0.4), CFrame = cf * CFrame.new(x, 32, 0), Color = trim, Material = Enum.Material.Metal })
+		Build.Part(model, { Size = Vector3.new(4, 2.4, 0.2), CFrame = cf * CFrame.new(x + 2, 35.6, 0), Color = Color3.fromRGB(255, 120, 190), Material = Enum.Material.Fabric })
+	end
+	return model
+end
+
+local function lampPost(parent, pos: Vector3)
+	Build.Pillar(parent, pos, 9, 0.7, Color3.fromRGB(60, 55, 90), Enum.Material.Metal)
+	Build.Pillar(parent, pos + Vector3.new(0, 9, 0), 0.6, 2, Color3.fromRGB(255, 205, 110), Enum.Material.Metal)
+	local bulb = Build.Ball(parent, pos + Vector3.new(0, 10.4, 0), 1.8, Color3.fromRGB(255, 225, 160), Enum.Material.Neon, { CanCollide = false })
+	Build.Light(bulb, Color3.fromRGB(255, 210, 150), 26, 1.4)
+end
+
+local function buildPlaza(parent, o: Vector3)
+	local plaza = Build.Folder(parent, "Plaza")
+	local center = o + PLAZA_CENTER
+	local r = rng(2024)
+	terrainIsland(center, ISLAND_RADIUS, 8)
+	-- Мощёная площадь с кольцами
+	Build.Part(plaza, { Name = "Floor", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 190, 190), CFrame = CFrame.new(center + Vector3.new(0, -0.45, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(215, 200, 180), Material = Enum.Material.Cobblestone })
+	for i, rad in { 34, 52, 74, 94 } do
+		Build.Part(plaza, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, rad * 2, rad * 2), CFrame = CFrame.new(o + Vector3.new(0, 0.06 + 0.02 * i, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = i % 2 == 0 and Color3.fromRGB(110, 230, 255) or Color3.fromRGB(255, 205, 110), Material = i % 2 == 0 and Enum.Material.Neon or Enum.Material.Metal, CanCollide = false, Transparency = i % 2 == 0 and 0.55 or 0 })
+	end
+	-- Дорожка к домикам игроков
+	Build.Part(plaza, { Size = Vector3.new(14, 0.4, 60), CFrame = CFrame.new(o + Vector3.new(0, -0.2, 110)), Color = Color3.fromRGB(205, 190, 170), Material = Enum.Material.Cobblestone })
+	-- Фонари по кругу
+	for i = 1, 12 do
+		local a = i / 12 * math.pi * 2 + 0.26
+		lampPost(plaza, o + Vector3.new(math.cos(a) * 84, 0, math.sin(a) * 84))
+	end
+	-- Деревья, грибы и кристаллы по краю острова
+	local avoid = {
+		Vector3.new(68, 0, 10), Vector3.new(-68, 0, 10), Vector3.new(-62, 0, -58), Vector3.new(62, 0, -58),
+		Vector3.new(-112, 0, -58), Vector3.new(-60, 0, -100), Vector3.new(60, 0, -100), Vector3.new(112, 0, -58),
+		Vector3.new(-140, 0, -20), Vector3.new(140, 0, -20), Vector3.new(0, 0, -128),
+	}
+	local styles = { "Green", "Blossom", "Violet", "Crystal", "Green", "Blossom" }
+	local placed = 0
+	for _ = 1, 140 do
+		if placed >= 34 then
+			break
+		end
+		local a = r:NextNumber() * math.pi * 2
+		local d = r:NextNumber(100, ISLAND_RADIUS - 8)
+		local p = o + PLAZA_CENTER + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+		local ok = p.Z - o.Z < 85
+		for _, q in avoid do
+			if (Vector3.new(p.X, 0, p.Z) - (o + q)).Magnitude < 22 then
+				ok = false
+			end
+		end
+		if ok then
+			placed += 1
+			if placed % 3 == 0 then
+				mushroom(plaza, p, ({ Color3.fromRGB(255, 110, 200), Color3.fromRGB(110, 230, 255), Color3.fromRGB(190, 130, 255) })[placed % 3 + 1], 1.4 + r:NextNumber())
+			else
+				tree(plaza, p, styles[r:NextInteger(1, #styles)], r)
+			end
+			if placed % 4 == 0 then
+				crystalCluster(plaza, p + Vector3.new(5, 0, 3), ({ Color3.fromRGB(190, 120, 255), Color3.fromRGB(110, 230, 255), Color3.fromRGB(255, 200, 90) })[placed % 3 + 1], 1.2, r)
+			end
+		end
+	end
+	-- Невидимое ограждение по краю (с проходами к мостам)
+	for i = 1, 60 do
+		local a = i / 60 * math.pi * 2
+		local p = center + Vector3.new(math.cos(a) * (ISLAND_RADIUS - 2), 3, math.sin(a) * (ISLAND_RADIUS - 2))
+		local nearBridge = math.abs(p.Z - (o.Z - 20)) < 10 and math.abs(math.abs(p.X - o.X) - 140) < 20
+		if not nearBridge then
+			Build.Part(plaza, { Size = Vector3.new(17, 8, 1), CFrame = CFrame.lookAt(p, Vector3.new(center.X, p.Y, center.Z)), Transparency = 1 })
+		end
+	end
+	-- Летающие острова вокруг
+	local islands = {
+		{ Vector3.new(-215, 4, -20), 22 }, { Vector3.new(215, 4, -20), 22 },
+		{ Vector3.new(-150, 40, -190), 18 }, { Vector3.new(160, 55, -180), 16 }, { Vector3.new(0, 70, -260), 26 },
+		{ Vector3.new(-250, 30, 120), 18 }, { Vector3.new(250, 25, 130), 20 }, { Vector3.new(-120, 85, 220), 14 },
+		{ Vector3.new(130, 95, 230), 14 }, { Vector3.new(-300, 60, -110), 15 }, { Vector3.new(300, 70, -90), 15 },
+	}
+	for i, info in islands do
+		floatingIsland(plaza, o + info[1], info[2], i * 7)
+	end
+	-- Мосты к двум ближним островам
+	bridge(plaza, o + Vector3.new(-146, 0.2, -20), o + Vector3.new(-195, 4.2, -20))
+	bridge(plaza, o + Vector3.new(146, 0.2, -20), o + Vector3.new(195, 4.2, -20))
+	-- Сундуки-находки на дальних островах (украшение)
+	for _, x in { -215, 215 } do
+		local chest = Build.Part(plaza, { Size = Vector3.new(4, 3, 3), CFrame = CFrame.new(o + Vector3.new(x, 5.5, -20)), Color = Color3.fromRGB(150, 95, 55), Material = Enum.Material.WoodPlanks })
+		Build.Part(plaza, { Size = Vector3.new(4.2, 0.6, 3.2), CFrame = chest.CFrame * CFrame.new(0, 1.2, 0), Color = Color3.fromRGB(255, 205, 110), Material = Enum.Material.Metal })
+		local glow = Build.Part(plaza, { Size = Vector3.new(3.4, 0.4, 2.4), CFrame = chest.CFrame * CFrame.new(0, 1.7, 0), Color = Color3.fromRGB(255, 220, 120), Material = Enum.Material.Neon, CanCollide = false })
+		Build.Light(glow, Color3.fromRGB(255, 210, 120), 18, 2)
+		Build.Particles(glow, "Sparkle", Color3.fromRGB(255, 225, 140), 12)
+	end
+	-- Главное здание и закрытые порталы в будущие миры
+	bureauBuilding(plaza, o + Vector3.new(0, 0, -128))
+	portalArch(plaza, o + Vector3.new(-112, 0, -58), "Мир 2: Океан в бутылке", Color3.fromRGB(90, 200, 255))
+	portalArch(plaza, o + Vector3.new(-60, 0, -100), "Мир 3: Машина времени", Color3.fromRGB(255, 190, 90))
+	portalArch(plaza, o + Vector3.new(60, 0, -100), "Мир 4: Затерянный рюкзак", Color3.fromRGB(120, 255, 150))
+	portalArch(plaza, o + Vector3.new(112, 0, -58), "Мир 5: Перевёрнутый зонтик", Color3.fromRGB(220, 130, 255))
+	-- Волшебные огоньки над площадью
+	local fireflies = Build.Part(plaza, { Size = Vector3.new(220, 1, 220), CFrame = CFrame.new(center + Vector3.new(0, 7, 0)), Transparency = 1, CanCollide = false, CanQuery = false })
+	Build.Particles(fireflies, "Glow", Color3.fromRGB(255, 230, 150), 40)
+	return plaza
 end
 
 ---------------------------------------------------------------------------
@@ -258,7 +535,7 @@ end
 function LobbyBuilder.Build(parent: Instance)
 	local o = GameConfig.Lobby.Origin
 	local lobby = Build.Folder(parent, "Lobby")
-	buildHall(lobby, o)
+	buildPlaza(lobby, o)
 	local result = { Prompts = {}, Plots = {}, Npcs = {} }
 
 	-- Холодильник в центре
@@ -417,31 +694,20 @@ function LobbyBuilder.Build(parent: Instance)
 	})
 	infoPanel(lobby, CFrame.new(o + Vector3.new(-28, 0, 20)) * CFrame.Angles(0, math.rad(120), 0), "НОВОСТИ БЮРО", {
 		"Открыт мир: INSIDE THE FRIDGE",
-		"Скоро: Старый телевизор…",
+		"Скоро: Океан в бутылке…",
 		"Говорят, в холодильнике живёт дракон",
 	})
-
-	-- Будущие миры: таинственные предметы под стеклом (намёк на обновления)
-	local futures = { { "Старый телевизор", Color3.fromRGB(120, 255, 160) }, { "Чемодан", Color3.fromRGB(255, 180, 90) }, { "Аквариум", Color3.fromRGB(90, 200, 255) }, { "Старая книга", Color3.fromRGB(230, 150, 255) } }
-	for i, f in futures do
-		local fx = -96 + (i - 1) * 64
-		local fPos = o + Vector3.new(fx, 0, -105)
-		local caseBase = Build.Part(lobby, { Size = Vector3.new(8, 3, 8), CFrame = CFrame.new(fPos + Vector3.new(0, 1.5, 0)), Color = C.Dark, Material = Enum.Material.Marble })
-		Build.Part(lobby, { Size = Vector3.new(7, 7, 7), CFrame = CFrame.new(fPos + Vector3.new(0, 6.5, 0)), Color = Color3.fromRGB(200, 230, 255), Material = Enum.Material.Glass, Transparency = 0.7 })
-		local orb = Build.Ball(lobby, fPos + Vector3.new(0, 6.5, 0), 2.5, f[2], Enum.Material.Neon, { CanCollide = false })
-		Build.Float(orb, 0.5, 0.5)
-		Build.Light(orb, f[2], 10, 1)
-		Build.Label(caseBase, "🔒 " .. f[1] .. "\nСкоро", f[2], 9, 7)
-	end
 
 	-- Секреты лобби (каждый даёт награду один раз)
 	local duck = Build.Ball(lobby, o + Vector3.new(68, 13.4, 16), 1.2, Color3.fromRGB(255, 220, 60), Enum.Material.SmoothPlastic)
 	Build.Ball(lobby, o + Vector3.new(68, 14.2, 15.6), 0.8, Color3.fromRGB(255, 220, 60), Enum.Material.SmoothPlastic)
 	result.Prompts.SecretDuck = prompt(duck, "Пискнуть", "Резиновая утка?", { Action = "Secret", Secret = "LobbyDuck" }, 0, 6)
-	local vent = Build.Part(lobby, { Size = Vector3.new(4, 3, 0.4), CFrame = CFrame.new(o + Vector3.new(-127.8, 1.5, 100)) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(150, 155, 165), Material = Enum.Material.DiamondPlate })
+	local vent = Build.Part(lobby, { Size = Vector3.new(4, 3, 0.4), CFrame = CFrame.new(o + Vector3.new(-43, 1.5, -128)) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(150, 155, 165), Material = Enum.Material.DiamondPlate })
 	result.Prompts.SecretVent = prompt(vent, "Заглянуть", "Вентиляция", { Action = "Secret", Secret = "LobbyVent" }, 1, 6)
 	local catHolo = Build.Part(lobby, { Size = Vector3.new(1.5, 1.2, 2.2), CFrame = CFrame.new(o + Vector3.new(110, 46.8, -95)), Color = C.Neon, Material = Enum.Material.ForceField, CanCollide = false })
 	Build.Float(catHolo, 0.2, 0.8)
+	local catIsland = Build.Part(lobby, { Size = Vector3.new(10, 2, 10), CFrame = CFrame.new(o + Vector3.new(110, 45, -95)), Color = Color3.fromRGB(110, 200, 120), Material = Enum.Material.Grass })
+	Build.Part(lobby, { Size = Vector3.new(8, 4, 8), CFrame = catIsland.CFrame * CFrame.new(0, -3, 0), Color = Color3.fromRGB(120, 105, 95), Material = Enum.Material.Rock })
 	result.Prompts.SecretCat = prompt(catHolo, "Погладить", "Кот-голограмма", { Action = "Secret", Secret = "LobbyCat" }, 0, 12)
 	-- Лестница-балка к коту на крыше (паркур-секрет)
 	for i = 1, 9 do
@@ -481,10 +747,6 @@ function LobbyBuilder.Build(parent: Instance)
 		plot:SetAttribute("PlotIndex", i)
 		table.insert(result.Plots, { Model = plot, CFrame = plotCf, Sign = signText, Index = i })
 	end
-
-	-- Снежинки, падающие из стеклянного купола (уютная атмосфера)
-	local snowEmitter = Build.Part(lobby, { Size = Vector3.new(200, 1, 200), CFrame = CFrame.new(o + Vector3.new(0, 44, 10)), Transparency = 1, CanCollide = false, CanQuery = false })
-	Build.Particles(snowEmitter, "Snow", Color3.fromRGB(230, 245, 255), 25)
 
 	return result
 end

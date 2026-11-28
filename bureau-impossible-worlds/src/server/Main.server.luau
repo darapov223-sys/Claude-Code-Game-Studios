@@ -48,18 +48,21 @@ local function ensure(className: string, name: string)
 end
 local atmosphere = ensure("Atmosphere", "Atmosphere")
 atmosphere.Density = 0.25
-atmosphere.Haze = 1.2
+atmosphere.Haze = 0.9
 atmosphere.Glare = 0.3
 atmosphere.Color = Color3.fromRGB(200, 220, 245)
 atmosphere.Decay = Color3.fromRGB(110, 120, 170)
 local bloom = ensure("BloomEffect", "Bloom")
-bloom.Intensity = 0.6
-bloom.Size = 28
-bloom.Threshold = 1.6
+bloom.Intensity = 0.9
+bloom.Size = 30
+bloom.Threshold = 1.2
 local grade = ensure("ColorCorrectionEffect", "Grade")
-grade.Saturation = 0.12
+grade.Saturation = 0.28
 grade.Contrast = 0.06
-ensure("SunRaysEffect", "SunRays").Intensity = 0.04
+ensure("SunRaysEffect", "SunRays").Intensity = 0.08
+local sky = ensure("Sky", "Sky")
+sky.StarCount = 3000
+sky.CelestialBodiesShown = true
 Lighting.EnvironmentDiffuseScale = 0.6
 Lighting.EnvironmentSpecularScale = 0.8
 
