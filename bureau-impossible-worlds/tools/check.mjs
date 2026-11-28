@@ -45,7 +45,7 @@ console.log(`Компиляция: ${files.length} файлов, ошибок: $
 // 2. Справочник API
 const api = readFileSync(join(typesDir, 'None.d.ts'), 'utf8') + readFileSync(join(typesDir, 'PluginSecurity.d.ts'), 'utf8');
 const enums = readFileSync(join(typesDir, 'enums.d.ts'), 'utf8');
-const classes = new Set([...api.matchAll(/^interface (\w+) extends/gm)].map((m) => m[1]));
+const classes = new Set([...api.matchAll(/^interface (\w+)(?:<[^\n]*?>)? extends/gm)].map((m) => m[1]));
 const extraTypes = readdirSync(join(typesDir, '..')).filter((n) => n.endsWith('.d.ts')).map((n) => readFileSync(join(typesDir, '..', n), 'utf8')).join('\n');
 const members = new Set([...(api + extraTypes).matchAll(/^\s+(?:readonly )?(\w+)\??[(:<]/gm)].map((m) => m[1]));
 const enumItems = new Map();

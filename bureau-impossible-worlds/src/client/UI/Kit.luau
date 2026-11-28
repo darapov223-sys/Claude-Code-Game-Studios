@@ -1,13 +1,16 @@
 --[[
 	Kit — набор элементов интерфейса в едином стиле Бюро:
 	тёмно-синие стеклянные панели, золотые акценты, крупные понятные кнопки.
-	Масштаб подстраивается под экран (телефон, планшет, ПК, ТВ).
+	Масштаб подстраивается под экран (телефон, планшет, ПК, ТВ/консоль).
+	Kit.Device — "Phone" | "Tablet" | "Console" | "Desktop" (по экрану, не меняется).
+	Kit.Input() — "Gamepad" | "Touch" | "Keyboard" (меняется на лету, см. Kit.InputChanged).
 ]]
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
+local ContextActionService = game:GetService("ContextActionService")
 
 local Kit = {}
 
@@ -33,6 +36,62 @@ Kit.Current = nil -- открытое окно
 Kit.Sound = nil -- функция проигрывания звука (ставит SoundController)
 Kit.IsTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 Kit.IsGamepad = UserInputService.GamepadEnabled
+
+-- Тип устройства: решает раскладку интерфейса
+local function detectDevice(): string
+	if GuiService:IsTenFootInterface() then
+		return "Console"
+	end
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+		return math.min(vp.X, vp.Y) < 600 and "Phone" or "Tablet"
+	end
+	return "Desktop"
+end
+Kit.Device = detectDevice()
+-- Компактная раскладка: одна кнопка меню, задание сверху (не под джойстиком)
+Kit.Compact = Kit.Device == "Phone"
+
+-- Текущий способ управления (игрок может взять геймпад в любой момент)
+function Kit.Input(): string
+	local preferred = UserInputService.PreferredInput
+	if preferred == Enum.PreferredInput.Gamepad then
+		return "Gamepad"
+	elseif preferred == Enum.PreferredInput.Touch then
+		return "Touch"
+	end
+	return "Keyboard"
+end
+local inputChanged = Instance.new("BindableEvent")
+Kit.InputChanged = inputChanged.Event
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+	Kit.IsGamepad = Kit.Input() == "Gamepad"
+	inputChanged:Fire(Kit.Input())
+end)
+Kit.IsGamepad = Kit.Input() == "Gamepad"
+
+-- Выделяет кнопку для управления геймпадом (только если играют на геймпаде)
+function Kit.Focus(object: GuiObject?)
+	if Kit.Input() == "Gamepad" and object and object.Visible then
+		GuiService.SelectedObject = object
+	end
+end
+
+-- Картинка кнопки геймпада (сама показывает значки PlayStation или Xbox)
+function Kit.GamepadGlyph(parent, keyCode: Enum.KeyCode, size: number, props)
+	local glyph = Instance.new("ImageLabel")
+	glyph.Name = "GamepadGlyph"
+	glyph.BackgroundTransparency = 1
+	glyph.Size = UDim2.fromOffset(size, size)
+	glyph.Image = UserInputService:GetImageForKeyCode(keyCode)
+	if props then
+		for k, v in props do
+			glyph[k] = v
+		end
+	end
+	glyph.Parent = parent
+	return glyph
+end
 
 function Kit.Make(className: string, parent: Instance?, props)
 	local obj = Instance.new(className)
@@ -214,9 +273,12 @@ function Kit.Init()
 		ResetOnSpawn = false,
 		IgnoreGuiInset = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		-- не залезать под чёлку телефона и верхнюю панель Roblox, на ТВ — в безопасную зону
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 	})
 	Kit.Root = root
 	local uiScale = Kit.Make("UIScale", root, { Scale = 1 })
+	Kit.RootScale = uiScale
 	local function rescale()
 		local camera = workspace.CurrentCamera
 		if not camera then
@@ -224,10 +286,20 @@ function Kit.Init()
 		end
 		local vp = camera.ViewportSize
 		local s = math.min(vp.X / 1280, vp.Y / 760)
-		if Kit.IsTouch then
-			s *= 1.12 -- на телефонах всё крупнее
+		if Kit.Device == "Phone" then
+			-- на телефоне интерфейс компактный: игре нужен экран, а пальцам — джойстик и прыжок
+			s = math.clamp(vp.Y / 760, 0.42, 0.7)
+		elseif Kit.Device == "Tablet" then
+			s = math.clamp(s, 0.6, 1)
+		elseif Kit.Device == "Console" then
+			s = math.clamp(s, 0.9, 1.5) -- телевизор далеко: крупнее
+		else
+			s = math.clamp(s, 0.6, 1.25)
 		end
-		uiScale.Scale = math.clamp(s, 0.55, 1.35)
+		uiScale.Scale = s
+		if Kit.Current then
+			Kit.Current.Scale.Scale = Kit.FitScale(Kit.Current)
+		end
 	end
 	rescale()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
@@ -269,7 +341,7 @@ function Kit.Window(id: string, title: string, icon: string, render, size: Vecto
 		CanvasSize = UDim2.new(),
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 	})
-	local window = { Id = id, Frame = frame, Content = content, Render = render, Scale = scale, Close = close }
+	local window = { Id = id, Frame = frame, Content = content, Render = render, Scale = scale, Close = close, BaseSize = s }
 	windows[id] = window
 	return window
 end
@@ -292,6 +364,31 @@ function Kit.Refresh(id: string?)
 	end
 end
 
+-- Во сколько уменьшить окно, чтобы оно не закрывало весь экран
+function Kit.FitScale(window): number
+	local rootScale = Kit.RootScale and Kit.RootScale.Scale or 1
+	local abs = Kit.Root.AbsoluteSize
+	local share = Kit.Compact and Vector2.new(0.78, 0.82) or Vector2.new(0.8, 0.84)
+	local fx = abs.X * share.X / (window.BaseSize.X * rootScale)
+	local fy = abs.Y * share.Y / (window.BaseSize.Y * rootScale)
+	return math.clamp(math.min(1, fx, fy), 0.4, 1)
+end
+
+-- Кнопка B / Круг на геймпаде закрывает окно
+local function bindBack(on: boolean)
+	if on then
+		ContextActionService:BindActionAtPriority("BureauCloseWindow", function(_, state)
+			if state == Enum.UserInputState.Begin and Kit.Current then
+				Kit.Close()
+				return Enum.ContextActionResult.Sink
+			end
+			return Enum.ContextActionResult.Pass
+		end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
+	else
+		ContextActionService:UnbindAction("BureauCloseWindow")
+	end
+end
+
 function Kit.Open(id: string)
 	local window = windows[id]
 	if not window then
@@ -302,12 +399,22 @@ function Kit.Open(id: string)
 	end
 	Kit.Current = window
 	window.Frame.Visible = true
-	window.Scale.Scale = 0.85
-	TweenService:Create(window.Scale, TweenInfo.new(0.22, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	local fit = Kit.FitScale(window)
+	window.Scale.Scale = fit * 0.85
+	TweenService:Create(window.Scale, TweenInfo.new(0.22, Enum.EasingStyle.Back), { Scale = fit }):Play()
 	Kit.Refresh(id)
 	Kit.Play("Click")
-	if Kit.IsGamepad then
-		GuiService.SelectedObject = window.Close
+	bindBack(true)
+	if Kit.Input() == "Gamepad" then
+		-- сразу на первую кнопку внутри окна, а не на крестик
+		local first
+		for _, d in window.Content:GetDescendants() do
+			if d:IsA("GuiButton") and d.Selectable and d.Visible then
+				first = d
+				break
+			end
+		end
+		Kit.Focus(first or window.Close)
 	end
 end
 
@@ -316,6 +423,7 @@ function Kit.Close()
 		Kit.Current.Frame.Visible = false
 		Kit.Current = nil
 	end
+	bindBack(false)
 	GuiService.SelectedObject = nil
 end
 

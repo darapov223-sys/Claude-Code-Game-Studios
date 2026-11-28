@@ -6,17 +6,23 @@
 	  внизу         — инструменты (в экспедиции) и эмоции;
 	  диалоги NPC, приглашения в команду, кнопка возврата в экспедицию.
 	Центр экрана свободен — ничего не мешает играть.
+	На телефоне (Kit.Compact) меню свёрнуто в одну кнопку ☰ сверху справа, а задание
+	перенесено наверх — внизу остаются джойстик и прыжок Roblox.
+	На геймпаде (PS5/Xbox): R1 — меню, кнопки выбираются стиком, B/Круг — назад.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Levels = require(Shared.Config.Levels)
 local Quests = require(Shared.Config.Quests)
 local Shop = require(Shared.Config.Shop)
+local Tools = require(Shared.Config.Tools)
 local Kit = require(script.Parent.Kit)
 local State = require(script.Parent.Parent.Controllers.State)
 local ToolController = require(script.Parent.Parent.Controllers.ToolController)
@@ -51,35 +57,91 @@ local function buildTopLeft(root)
 	refs.Crystals = statPill(pills, "💎", T.Accent, 2)
 end
 
+local MENU_ITEMS = {
+	{ "🎒", "Inventory", "Сумка" },
+	{ "🐾", "Collection", "Существа" },
+	{ "📜", "Quests", "Задания" },
+	{ "🗺️", "Map", "Карта" },
+	{ "🛍️", "Shop", "Магазин" },
+	{ "👤", "Profile", "Профиль" },
+	{ "🏠", "Base", "Базы" },
+	{ "⚙️", "Settings", "Опции" },
+}
+
+local function menuButton(parent, item, order: number, onClick)
+	local button = Kit.Button(parent, item[1], T.PanelLight, onClick, { Size = UDim2.fromOffset(62, 54), TextSize = 28, LayoutOrder = order, TextColor3 = T.Text })
+	Kit.Stroke(button, T.Accent, 1.5, 0.5)
+	Kit.Text(button, item[3], 11, { Position = UDim2.new(0, 0, 1, -14), Size = UDim2.new(1, 0, 0, 13), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = T.Muted })
+	return button
+end
+
 local function buildMenu(root, openWindow)
-	local column = Kit.Make("Frame", root, {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(74, 560),
-		BackgroundTransparency = 1,
-	})
-	Kit.List(column, 8, false, Enum.HorizontalAlignment.Center)
-	local items = {
-		{ "🎒", "Inventory", "Сумка" },
-		{ "🐾", "Collection", "Существа" },
-		{ "📜", "Quests", "Задания" },
-		{ "🗺️", "Map", "Карта" },
-		{ "🛍️", "Shop", "Магазин" },
-		{ "👤", "Profile", "Профиль" },
-		{ "🏠", "Base", "Базы" },
-		{ "⚙️", "Settings", "Опции" },
-	}
-	for i, item in items do
-		local button = Kit.Button(column, item[1], T.PanelLight, function()
-			openWindow(item[2])
-		end, { Size = UDim2.fromOffset(62, 54), TextSize = 28, LayoutOrder = i, TextColor3 = T.Text })
-		Kit.Stroke(button, T.Accent, 1.5, 0.5)
-		Kit.Text(button, item[3], 11, { Position = UDim2.new(0, 0, 1, -14), Size = UDim2.new(1, 0, 0, 13), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = T.Muted })
+	local first
+	if Kit.Compact then
+		-- Телефон: одна кнопка ☰, по нажатию — плитка из 8 кнопок
+		local panel = Kit.Panel(root, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 76), Size = UDim2.fromOffset(4 * 70 + 18, 2 * 62 + 18), BackgroundColor3 = T.Bg, Visible = false, ZIndex = 4 })
+		Kit.Padding(panel, 9)
+		Kit.Grid(panel, Vector2.new(62, 54), 8)
+		local toggle
+		for i, item in MENU_ITEMS do
+			local b = menuButton(panel, item, i, function()
+				panel.Visible = false
+				openWindow(item[2])
+			end)
+			first = first or b
+		end
+		toggle = Kit.Button(root, "☰", T.PanelLight, function()
+			panel.Visible = not panel.Visible
+			if panel.Visible then
+				Kit.Focus(first)
+			end
+		end, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 8), Size = UDim2.fromOffset(62, 62), TextSize = 34, TextColor3 = T.Text })
+		Kit.Stroke(toggle, T.Accent, 1.5, 0.5)
+		refs.MenuPanel = panel
+		refs.MenuToggle = toggle
+	else
+		local column = Kit.Make("Frame", root, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -12, 0.5, 0),
+			Size = UDim2.fromOffset(74, 560),
+			BackgroundTransparency = 1,
+		})
+		Kit.List(column, 8, false, Enum.HorizontalAlignment.Center)
+		for i, item in MENU_ITEMS do
+			local b = menuButton(column, item, i, function()
+				openWindow(item[2])
+			end)
+			first = first or b
+		end
+		-- Подсказка «R1 — меню» для геймпада
+		local glyph = Kit.GamepadGlyph(root, Enum.KeyCode.ButtonR1, 34, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 0.5, -286) })
+		local function showGlyph(input)
+			glyph.Visible = input == "Gamepad"
+		end
+		showGlyph(Kit.Input())
+		Kit.InputChanged:Connect(showGlyph)
 	end
+	-- R1 на геймпаде: перейти к кнопкам меню
+	ContextActionService:BindAction("BureauMenu", function(_, state)
+		if state ~= Enum.UserInputState.Begin then
+			return Enum.ContextActionResult.Pass
+		end
+		if refs.MenuPanel then
+			refs.MenuPanel.Visible = true
+		end
+		if GuiService.SelectedObject then
+			GuiService.SelectedObject = nil
+		else
+			GuiService.SelectedObject = first
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.KeyCode.ButtonR1)
 end
 
 local function buildQuestTracker(root)
-	local panel = Kit.Panel(root, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.fromOffset(330, 78), BackgroundColor3 = T.Bg })
+	-- На телефоне — сверху слева под монетами: внизу слева джойстик
+	local panel = Kit.Compact and Kit.Panel(root, { Position = UDim2.fromOffset(12, 124), Size = UDim2.fromOffset(320, 78), BackgroundColor3 = T.Bg })
+		or Kit.Panel(root, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.fromOffset(330, 78), BackgroundColor3 = T.Bg })
 	refs.QuestTitle = Kit.Text(panel, "📜 Задание", 18, { Font = T.Title, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 22), TextColor3 = T.Gold })
 	refs.QuestDesc = Kit.Text(panel, "", 15, { Position = UDim2.fromOffset(12, 28), Size = UDim2.new(1, -24, 0, 30), TextColor3 = T.Muted, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd })
 	local barHolder = Kit.Make("Frame", panel, { Position = UDim2.new(0, 12, 1, -16), Size = UDim2.new(1, -24, 0, 8), BackgroundTransparency = 1 })
@@ -103,9 +165,15 @@ local function buildTools(root)
 			ToolController.Use(info[1])
 		end, { Size = UDim2.fromOffset(84, 84), TextSize = 40, LayoutOrder = i, TextColor3 = T.Text })
 		Kit.Stroke(button, T.Accent, 2, 0.3)
-		if not Kit.IsTouch then
-			Kit.Text(button, info[3], 14, { Position = UDim2.new(0, 6, 1, -20), Size = UDim2.fromOffset(20, 16), TextColor3 = T.Muted })
+		-- Подсказка клавиши: буква на клавиатуре, значок кнопки на геймпаде, ничего на телефоне
+		local keyHint = Kit.Text(button, info[3], 14, { Position = UDim2.new(0, 6, 1, -20), Size = UDim2.fromOffset(20, 16), TextColor3 = T.Muted })
+		local glyph = Kit.GamepadGlyph(button, Tools.List[info[1]].Gamepad, 28, { Position = UDim2.new(0, 2, 1, -30) })
+		local function showHint(input)
+			keyHint.Visible = input == "Keyboard"
+			glyph.Visible = input == "Gamepad"
 		end
+		showHint(Kit.Input())
+		Kit.InputChanged:Connect(showHint)
 		refs["Tool_" .. info[1]] = button
 	end
 	State.OnChange("LanternToggled", function(on)
@@ -127,14 +195,22 @@ local function buildTools(root)
 end
 
 local function buildEmotes(root)
+	-- На телефоне — сверху рядом с ☰ (внизу справа кнопка прыжка)
+	local compact = Kit.Compact
 	local toggle = Kit.Button(root, "😀", T.PanelLight, nil, {
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -96, 1, -14),
-		Size = UDim2.fromOffset(64, 64),
+		AnchorPoint = compact and Vector2.new(1, 0) or Vector2.new(1, 1),
+		Position = compact and UDim2.new(1, -84, 0, 8) or UDim2.new(1, -96, 1, -14),
+		Size = compact and UDim2.fromOffset(62, 62) or UDim2.fromOffset(64, 64),
 		TextSize = 32,
 		TextColor3 = T.Text,
 	})
-	local list = Kit.Panel(root, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -96, 1, -86), Size = UDim2.fromOffset(240, 210), Visible = false, BackgroundColor3 = T.Bg })
+	local list = Kit.Panel(root, {
+		AnchorPoint = compact and Vector2.new(1, 0) or Vector2.new(1, 1),
+		Position = compact and UDim2.new(1, -84, 0, 76) or UDim2.new(1, -96, 1, -86),
+		Size = UDim2.fromOffset(240, 210),
+		Visible = false,
+		BackgroundColor3 = T.Bg,
+	})
 	Kit.Padding(list, 10)
 	local inner = Kit.Make("Frame", list, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 	Kit.Grid(inner, Vector2.new(100, 54), 8)
@@ -175,6 +251,9 @@ local function buildDialog(root)
 		local entry = dialogQueue[1]
 		if not entry then
 			box.Visible = false
+			if GuiService.SelectedObject == next then
+				GuiService.SelectedObject = nil
+			end
 			return
 		end
 		local line = table.remove(entry.Lines, 1)
@@ -187,6 +266,7 @@ local function buildDialog(root)
 			return
 		end
 		box.Visible = true
+		Kit.Focus(next) -- на геймпаде «Дальше» нажимается кнопкой A / Крестик
 		refs.DialogName.Text = entry.Name
 		-- Эффект печатной машинки
 		refs.DialogText.Text = line
@@ -215,7 +295,7 @@ local function buildInvite(root)
 	local panel = Kit.Panel(root, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 80), Size = UDim2.fromOffset(440, 120), Visible = false, BackgroundColor3 = T.Bg, ZIndex = 18 })
 	local text = Kit.Text(panel, "", 20, { Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 0, 50), ZIndex = 19 })
 	local teamId
-	Kit.Button(panel, "✅ Вступить", T.Green, function()
+	local join = Kit.Button(panel, "✅ Вступить", T.Green, function()
 		if teamId then
 			Net.Get("Expedition"):FireServer("Join", teamId)
 		end
@@ -228,6 +308,7 @@ local function buildInvite(root)
 		teamId = invite.TeamId
 		text.Text = "✉️ " .. invite.From .. " зовёт тебя в экспедицию!"
 		panel.Visible = true
+		Kit.Focus(join)
 		Kit.Play("Reward")
 		task.delay(30, function()
 			if teamId == invite.TeamId then

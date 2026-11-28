@@ -8,6 +8,7 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -70,7 +71,7 @@ local function playCinematic(markDone: boolean)
 	skipRequested = false
 	local camera = workspace.CurrentCamera
 	local fridge = findFridge()
-	local skipButton = Kit.Button(Kit.Root, "Пропустить ⏭", T.PanelLight, function()
+	local function skip()
 		skipRequested = true
 		if Hud.Advance then
 			-- закрываем текущие реплики
@@ -78,7 +79,16 @@ local function playCinematic(markDone: boolean)
 				Hud.Advance()
 			end
 		end
-	end, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -20), Size = UDim2.fromOffset(200, 50), TextColor3 = T.Text, ZIndex = 40 })
+	end
+	-- На геймпаде пропуск — кнопкой B / Круг
+	ContextActionService:BindActionAtPriority("BureauSkipIntro", function(_, state)
+		if state == Enum.UserInputState.Begin then
+			skip()
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
+	local skipButton = Kit.Button(Kit.Root, "Пропустить ⏭", T.PanelLight, skip, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -20), Size = UDim2.fromOffset(200, 50), TextColor3 = T.Text, ZIndex = 40 })
 
 	local glow, kreemi, follow
 	if fridge then
@@ -156,6 +166,7 @@ local function playCinematic(markDone: boolean)
 		camera.CameraSubject = humanoid
 	end
 	skipButton:Destroy()
+	ContextActionService:UnbindAction("BureauSkipIntro")
 	if skipRequested then
 		Hud.Dialog("Доктор Нора", { AFTER_LINES[3] })
 	end
@@ -208,6 +219,7 @@ local function showMainMenu(onPlay)
 	play.Destroying:Connect(function()
 		pulse:Cancel()
 	end)
+	Kit.Focus(play) -- на геймпаде «Играть» сразу выбрана: жми A / Крестик
 end
 
 function IntroController.Replay()
