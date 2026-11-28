@@ -82,19 +82,22 @@ local function playCinematic(markDone: boolean)
 
 	local glow, kreemi, follow
 	if fridge then
-		local pivot = fridge:GetPivot()
-		local front = pivot * CFrame.new(0, 0, -1) -- лицевая сторона смотрит по -Z модели
-		local eye = (pivot * CFrame.new(10, 12, -38)).Position
+		-- Основание холодильника: корпус Body стоит на 15.1 стада выше пола,
+		-- дверь смотрит в сторону +Z (к спавну лобби)
+		local body = fridge:FindFirstChild("Body")
+		local floor = body and (body.CFrame * CFrame.new(0, -15.1, 0)) or fridge:GetPivot()
+		local front = floor * CFrame.new(0, 0, 6.5)
+		local focus = floor.Position + Vector3.new(0, 13, 0)
 		camera.CameraType = Enum.CameraType.Scriptable
-		camera.CFrame = CFrame.lookAt(eye, pivot.Position + Vector3.new(0, 10, 0))
+		camera.CFrame = CFrame.lookAt((floor * CFrame.new(14, 12, 50)).Position, focus)
 		TweenService:Create(camera, TweenInfo.new(6, Enum.EasingStyle.Sine), {
-			CFrame = CFrame.lookAt((pivot * CFrame.new(4, 9, -26)).Position, pivot.Position + Vector3.new(0, 9, 0)),
+			CFrame = CFrame.lookAt((floor * CFrame.new(6, 9, 34)).Position, focus - Vector3.new(0, 2, 0)),
 		}):Play()
 		glow = Instance.new("PointLight")
 		glow.Color = Color3.fromRGB(120, 240, 255)
 		glow.Range = 30
 		glow.Brightness = 0
-		glow.Parent = fridge.PrimaryPart or fridge:FindFirstChildWhichIsA("BasePart")
+		glow.Parent = body or fridge:FindFirstChildWhichIsA("BasePart")
 
 		dialogAndWait({ NORA_LINES[1], NORA_LINES[2] })
 		if not skipRequested then
@@ -111,8 +114,8 @@ local function playCinematic(markDone: boolean)
 			local ok, model = pcall(CreatureModel.Build, "Kreemi", def, dark, 1)
 			if ok and model then
 				kreemi = model
-				local startCf = front * CFrame.new(-16, 2, -14)
-				local endCf = front * CFrame.new(0, 3, 1)
+				local startCf = front * CFrame.new(-16, 2, 14)
+				local endCf = front * CFrame.new(0, 3, -1)
 				kreemi:PivotTo(startCf)
 				kreemi.Parent = workspace
 				local t0 = os.clock()

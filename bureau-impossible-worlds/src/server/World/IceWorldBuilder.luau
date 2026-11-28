@@ -40,6 +40,32 @@ local C = {
 ---------------------------------------------------------------------------
 -- Детали окружения
 ---------------------------------------------------------------------------
+-- Поднимает точку из толщи снега на поверхность рельефа (чтобы ресурсы
+-- и аномалии не оказались внутри холма). В пещерах точка уже в воздухе.
+local function surface(pos: Vector3): Vector3
+	local terrain = workspace.Terrain
+	for step = 0, 40 do
+		local p = pos + Vector3.new(0, step, 0)
+		local region = Region3.new(p - Vector3.new(1, 0, 1), p + Vector3.new(1, 3, 1)):ExpandToGrid(4)
+		local materials, occupancies = terrain:ReadVoxels(region, 4)
+		local solid = false
+		local size = materials.Size
+		for x = 1, size.X do
+			for y = 1, size.Y do
+				for z = 1, size.Z do
+					if materials[x][y][z] ~= Enum.Material.Air and occupancies[x][y][z] > 0.4 then
+						solid = true
+					end
+				end
+			end
+		end
+		if not solid then
+			return p
+		end
+	end
+	return pos
+end
+
 local function rng(seed)
 	return Random.new(seed)
 end
@@ -123,6 +149,7 @@ end
 local nodeCounter = 0
 local function resourceNode(world, parent, itemId: string, pos: Vector3, hardness: number, respawn: number)
 	nodeCounter += 1
+	pos = surface(pos)
 	local look = {
 		SnowShard = { C.Snow, Enum.Material.Glass, Vector3.new(1.6, 2.4, 1.6) },
 		GlowCrystal = { C.Crystal, Enum.Material.Neon, Vector3.new(1.4, 3.2, 1.4) },
@@ -160,6 +187,7 @@ end
 local anomalyCounter = 0
 local function anomaly(world, pos: Vector3, kind: string, reward, label: string?)
 	anomalyCounter += 1
+	pos = surface(pos)
 	local a = { Id = "A" .. anomalyCounter, Position = pos, Kind = kind, Reward = reward, Label = label }
 	table.insert(world.Anomalies, a)
 	return a

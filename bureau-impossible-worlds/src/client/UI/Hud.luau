@@ -123,7 +123,7 @@ local function buildTools(root)
 				refs.Leave.Text = "🏠 В Бюро"
 			end)
 		end
-	end, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -96, 0, 12), Size = UDim2.fromOffset(130, 44), TextSize = 18, Visible = false })
+	end, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -112), Size = UDim2.fromOffset(150, 44), TextSize = 18, Visible = false })
 end
 
 local function buildEmotes(root)
