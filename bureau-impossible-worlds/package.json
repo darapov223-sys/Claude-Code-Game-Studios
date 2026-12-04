@@ -1,0 +1,14 @@
+{
+  "name": "bureau-impossible-worlds-tools",
+  "private": true,
+  "description": "Проверки Luau-кода игры без Roblox Studio",
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "build": "python3 tools/build_place.py"
+  },
+  "devDependencies": {
+    "@luau-rs/luau": "0.739.0",
+    "@rbxts/types": "1.0.963",
+    "@johnnymorganz/stylua-bin": "2.6.0"
+  }
+}
